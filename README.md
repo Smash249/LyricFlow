@@ -1,8 +1,18 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="LyricFlow logo" width="128" height="128" />
+
 # LyricFlow
+
+</div>
 
 macOS 桌面歌词。跟随正在播放的音乐客户端，把同步歌词和实时频谱显示在桌面上。
 
 支持网易云音乐、QQ 音乐、Spotify 和 Apple Music。应用以菜单栏形式运行，歌词窗口可锁定并穿透鼠标。
+
+<p align="center">
+  <img src="docs/desktop.png" alt="LyricFlow 设置与预览" width="720" />
+</p>
 
 ## 功能
 
