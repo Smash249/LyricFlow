@@ -1,0 +1,90 @@
+import 'package:flutter/widgets.dart';
+import 'package:lyric_flow/ui/core/themes/line_transition.dart';
+
+const palettes = [
+  [Color(0xff71ffe3), Color(0xff86c4ff), Color(0xffcd95ff)],
+  [Color(0xffff85bd), Color(0xffffae85), Color(0xffffedb6)],
+  [Color(0xffb8aeff), Color(0xffff81ef), Color(0xff67e4ff)],
+  [Color(0xffe3edff), Color(0xffffffff), Color(0xffdeeeff)],
+];
+
+// Indices are persisted in macOS preferences. Append new styles at the end.
+const motionNames = ['逐行流光', '节拍呼吸', '静态', '逐字弹跳', '波浪起伏', '追光'];
+// Keep stored IDs independent of the order shown in settings.
+const waveOptions = {
+  0: '光幕',
+  1: '折纸',
+  4: '音柱',
+  5: '山峦',
+  7: '矩阵',
+  8: '琴弦',
+  9: '焰羽',
+  3: '关闭',
+};
+final waveIds = waveOptions.keys.toList(growable: false);
+final waveNames = waveOptions.values.toList(growable: false);
+
+bool waveUsesTime(int mode) => mode == 0 || mode == 8 || mode == 9;
+
+class LyricStyle {
+  bool get animated => motion == 0 || motion >= 3;
+  bool get animatedWave => waveUsesTime(wave);
+  LineTransition transition = LineTransition.roll;
+  TransitionSpeed speed = TransitionSpeed.normal;
+  int palette = 0, motion = 0, wave = 0;
+  bool dockSpectrum = false;
+  double _lyricsWidth = 1, _dockWidth = 1;
+  double get spectrumWidth => dockSpectrum ? _dockWidth : _lyricsWidth;
+  set spectrumWidth(double value) {
+    if (dockSpectrum) {
+      _dockWidth = value;
+    } else {
+      _lyricsWidth = value;
+    }
+  }
+
+  double font = 36, offset = 0;
+  bool doubleLine = true, pinned = true;
+  List<Color> get colors => palettes[palette];
+
+  void load(Map data) {
+    palette = data['palette'] ?? 0;
+    motion = data['motion'] ?? 0;
+    transition =
+        LineTransition.values.asNameMap()[data['transition']] ??
+        (motion == 2 ? LineTransition.none : LineTransition.roll);
+    speed =
+        TransitionSpeed.values.asNameMap()[data['transitionSpeed']] ??
+        TransitionSpeed.normal;
+    final savedWave = data['wave'];
+    wave = savedWave is int && waveOptions.containsKey(savedWave)
+        ? savedWave
+        : 0;
+    dockSpectrum = data['dockSpectrum'] == true;
+    double width(Object? value) =>
+        ((value as num?)?.toDouble() ?? 1).clamp(.2, 1.0);
+    // Legacy settings used a single screen-relative width, even in Dock mode.
+    _lyricsWidth = width(data['lyricsWidth'] ?? data['spectrumWidth']);
+    _dockWidth = width(data['dockWidth']);
+    doubleLine = data['double'] ?? true;
+    pinned = data['pinned'] ?? true;
+    font = (data['font'] as num?)?.toDouble() ?? 36;
+    offset = (data['offset'] as num?)?.toDouble() ?? 0;
+  }
+
+  Map<String, dynamic> get json => {
+    'palette': palette,
+    'motion': motion,
+    'wave': wave,
+    'dockSpectrum': dockSpectrum,
+    'spectrumWidth': spectrumWidth,
+    'dockWidth': _dockWidth,
+    'lyricsWidth': _lyricsWidth,
+    'transition': transition.name,
+    'transitionSpeed': speed.name,
+    'double': doubleLine,
+    'font': font,
+    'offset': offset,
+    'pinned': pinned,
+  };
+}
