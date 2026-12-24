@@ -48,3 +48,5 @@ jobs:
           cache: false
       - name: Analyze and test
         run: make check
+      - name: Build macOS release
+        run: flutter build macos --release

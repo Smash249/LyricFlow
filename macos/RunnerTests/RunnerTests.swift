@@ -106,6 +106,9 @@ struct RunnerTests {
 struct PlayerSelectionTests {
   @Test func automaticHandoff() {
     var state = PlayerSelection()
+    #expect(state.preferred == nil)
+    #expect(state.active == nil)
+    #expect(!state.playing)
     let started = state.accept(.netease, playing: true, foreground: true)
     #expect(started)
     let pausedOther = state.accept(.qq, playing: false, foreground: true)
@@ -126,6 +129,9 @@ struct PlayerSelectionTests {
   @Test func pinnedClient() {
     for player in MusicPlayer.allCases {
       var state = PlayerSelection(preferred: player)
+      #expect(state.preferred == player)
+      #expect(state.active == nil)
+      #expect(!state.playing)
       #expect(state.nextPoll([]) == nil)
       #expect(state.nextPoll(MusicPlayer.allCases) == player)
       for other in MusicPlayer.allCases {
