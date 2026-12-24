@@ -49,6 +49,10 @@ struct PlayerSelection {
   private(set) var playing = false
   private var cursor = 0
 
+  init(preferred: MusicPlayer? = nil) {
+    self.preferred = preferred
+  }
+
   mutating func accept(_ player: MusicPlayer, playing: Bool, foreground: Bool) -> Bool {
     guard preferred == nil || preferred == player else { return false }
     if let active, active != player && (!playing || (self.playing && !foreground)) {
