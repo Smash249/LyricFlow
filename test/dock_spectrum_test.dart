@@ -47,7 +47,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(844, 720);
     addTearDown(tester.view.reset);
-    Map settings = {'dockRatio': .53};
+    Map settings = {'dockRatio': .53, 'language': 'zh'};
     messenger.setMockMethodCallHandler(bridge, (call) async {
       if (call.method == 'init') return settings;
       if (call.method == 'save') settings = call.arguments;

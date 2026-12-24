@@ -10,6 +10,7 @@ import 'package:lyric_flow/data/services/lyrics/sources/netease.dart';
 import 'package:lyric_flow/data/services/lyrics/sources/qq.dart';
 import 'package:lyric_flow/domain/lyrics/timing.dart';
 import 'package:lyric_flow/domain/models/lyrics.dart';
+import 'package:lyric_flow/l10n/zh_cn.dart';
 
 class LyricsRepository {
   LyricsRepository({Directory? directory})
@@ -52,10 +53,10 @@ class LyricsRepository {
     Sheet? fallback;
     String? fallbackRaw;
     final sources = {
-      '网易云音乐': fetchNetease,
+      AppText.netease: fetchNetease,
       'AMLL': fetchAmll,
-      '酷狗音乐': fetchKugou,
-      'QQ音乐': fetchQQ,
+      AppText.kugou: fetchKugou,
+      AppText.qqSource: fetchQQ,
       'LRCLIB': fetchLrclib,
     };
     for (final source in sources.entries) {
@@ -77,7 +78,9 @@ class LyricsRepository {
       await _cache(track, fallbackRaw!);
       return fallback;
     }
-    if (failed == sources.length) return (lines: <Line>[], source: '请求失败，请重试');
+    if (failed == sources.length) {
+      return (lines: <Line>[], source: AppText.requestFailed);
+    }
     return null;
   }
 
@@ -89,19 +92,22 @@ class LyricsRepository {
     final local = await _read(track, 'local');
     final cached = reload ? null : await _read(track, 'cache');
     final stored = local ?? cached;
-    final storedSource = local != null ? '本地 LRC' : '歌词缓存';
+    final storedSource = local != null ? AppText.localLrc : AppText.cache;
     if (stored != null && (hasWordTiming(stored) || !online)) {
       return (lines: stored, source: storedSource);
     }
-    if (!online) return (lines: <Line>[], source: '可导入 LRC 或开启在线歌词');
+    if (!online) return (lines: <Line>[], source: AppText.importHint);
     final fetched = await _fetch(track);
     if (fetched != null && fetched.lines.isNotEmpty) {
       if (local != null) {
-        return (lines: attachWords(local, fetched.lines), source: '本地 LRC');
+        return (
+          lines: attachWords(local, fetched.lines),
+          source: AppText.localLrc,
+        );
       }
       return fetched;
     }
     if (stored != null) return (lines: stored, source: storedSource);
-    return (lines: <Line>[], source: fetched?.source ?? '未匹配到同步歌词，可导入 LRC');
+    return (lines: <Line>[], source: fetched?.source ?? AppText.noMatch);
   }
 }

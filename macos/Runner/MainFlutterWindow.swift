@@ -142,6 +142,7 @@ class MainFlutterWindow: NSWindow {
   var lyricsWindow: NSWindow { overlay }
   private var pinned = true
   private var overlayFrame: NSRect?
+  private var menuLabels = [String: String]()
   private let defaults = UserDefaults.standard
   override var canBecomeKey: Bool { true }
 
@@ -168,6 +169,9 @@ class MainFlutterWindow: NSWindow {
       guard let self else { return }
       self.spectrum.player = player
       if self.audio { self.spectrum.refresh() }
+    }
+    playback.onArtwork = { [weak self] id, bytes in
+      self?.channel.invokeMethod("artwork", arguments: ["coverID": id, "bytes": FlutterStandardTypedData(bytes: bytes)])
     }
     playback.onTrack = { [weak self] in self?.channel.invokeMethod("track", arguments: $0) }
     spectrum.onBands = { [weak self] bands in
@@ -327,6 +331,9 @@ class MainFlutterWindow: NSWindow {
           if !self.overlay.isVisible { self.overlay.orderFrontRegardless() }
         }
       }
+    case "localize":
+      menuLabels = call.arguments as? [String: String] ?? [:]
+      tray.button?.setAccessibilityLabel(menuLabels["LyricFlow 设置"] ?? "LyricFlow 设置")
     case "save":
       defaults.set(call.arguments, forKey: "settings")
       playback.configure((call.arguments as? [String: Any])?["player"] as? String)
@@ -383,15 +390,15 @@ class MainFlutterWindow: NSWindow {
 
   func trayMenu() -> NSMenu {
     let menu = NSMenu()
-    let stats = NSMenu(title: "性能监测")
+    let stats = NSMenu(title: menuLabels["性能监测"] ?? "性能监测")
     for monitor in monitors {
-      stats.addItem(withTitle: monitor.summary, action: nil, keyEquivalent: "")
+      stats.addItem(withTitle: monitor.localizedSummary(menuLabels), action: nil, keyEquivalent: "")
     }
     stats.addItem(.separator())
-    stats.addItem(withTitle: "重置统计", action: #selector(resetStats), keyEquivalent: "").target = self
+    stats.addItem(withTitle: menuLabels["重置统计"] ?? "重置统计", action: #selector(resetStats), keyEquivalent: "").target = self
     menu.addItem(withTitle: stats.title, action: nil, keyEquivalent: "").submenu = stats
     menu.addItem(.separator())
-    menu.addItem(withTitle: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+    menu.addItem(withTitle: menuLabels["退出"] ?? "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
     return menu
   }
 
@@ -400,6 +407,7 @@ class MainFlutterWindow: NSWindow {
   }
 
   @objc func showPanel() {
+    playback.panelVisible = true
     resumeIfHidden()
     level = .normal
     collectionBehavior = [.moveToActiveSpace]
@@ -414,6 +422,7 @@ class MainFlutterWindow: NSWindow {
     makeKeyAndOrderFront(nil)
     updateDockWatch()
     channel.invokeMethod("desktop", arguments: false)
+    playback.refresh()
   }
 
   // A pinned overlay must not intercept clicks on the centered settings panel.
@@ -517,6 +526,7 @@ class MainFlutterWindow: NSWindow {
   }
 
   private func hidePanel() {
+    playback.panelVisible = false
     orderOut(nil)
     updateDockWatch()
     channel.invokeMethod("hidden", arguments: nil)

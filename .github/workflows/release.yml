@@ -1,0 +1,90 @@
+name: Publish macOS installer
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  merged:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.lookup.outputs.pr }}
+    steps:
+      # Check the resulting main commit, never a fork's unmerged head.
+      - id: lookup
+        name: Identify the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for delay in 0 5 15; do
+            sleep "$delay"
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+              jq -r --arg sha "$GITHUB_SHA" '[.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha)][0].number // empty')
+            if [[ -n "$pr" ]]; then
+              echo "pr=$pr" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "Direct push without a merged PR. No release." >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: merged
+    if: needs.merged.outputs.pr != ''
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+      - run: make check
+      - name: Build and verify Apple Silicon installer
+        id: package
+        run: bash tool/release-package.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer
+          path: build/release/LyricFlow.pkg*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: installer
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum --check LyricFlow.pkg.sha256
+          tag="v$VERSION"
+          if gh release view "$tag" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo "Already published $tag"
+            exit 0
+          fi
+          gh release create "$tag" LyricFlow.pkg LyricFlow.pkg.sha256 \
+            --target "$GITHUB_SHA" --title "LyricFlow $VERSION" --generate-notes \
+            --notes "Apple Silicon · macOS 15+. The app is ad hoc signed. The installer is unsigned and has not been notarized by Apple."

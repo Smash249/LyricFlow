@@ -13,7 +13,7 @@ macOS 桌面歌词。跟随正在播放的音乐客户端，把同步歌词和�
 支持网易云音乐、QQ 音乐、Spotify 和 Apple Music。应用以菜单栏形式运行，歌词窗口可锁定并穿透鼠标。
 
 <p align="center">
-  <img src="docs/desktop.png" alt="LyricFlow 设置与预览" width="720" />
+  <img src="docs/desktop_cn.png" alt="LyricFlow 设置与预览" width="720" />
 </p>
 
 ## 功能
@@ -37,15 +37,17 @@ macOS 桌面歌词。跟随正在播放的音乐客户端，把同步歌词和�
 
 ## 安装
 
-1. 打开 `LyricFlow.dmg`
-2. 把 `LyricFlow` 拖到「应用程序」
-3. 在「应用程序」中打开 LyricFlow
+1. 如果 LyricFlow 正在运行，先右键单击菜单栏图标并选择「退出」。
+2. 双击 `LyricFlow.pkg`，按照 macOS 安装器的提示完成安装。
+3. 从「应用程序」打开 LyricFlow。安装和升级都使用 `/Applications/LyricFlow.app`。
 
-这是本地签名应用，未做 Apple 公证。如果第一次打开时提示无法验证开发者，在「应用程序」里对 LyricFlow 右键，选择「打开」。
+当前构建供本机测试。应用使用本地签名，PKG 未使用 Developer ID Installer 证书签名，也未经过 Apple 公证。
 
 安装后看屏幕右上角菜单栏。单击 LyricFlow 图标打开设置。
 
 ## 使用
+
+默认按 macOS 首选语言顺序匹配简体中文、繁体中文、英语、日语、韩语、西班牙语、法语、德语、葡萄牙语（巴西）、意大利语或俄语。均不匹配时使用英文。点击设置右上角的地球图标可固定语言或恢复「跟随系统」。选择会自动保存，歌曲原文和译文保持不变。
 
 1. 打开支持的音乐客户端并播放歌曲。LyricFlow 会自动显示桌面歌词；没有歌曲时保持等待。
 2. 在设置右上角选择「自动识别」，或固定跟随某一个客户端。自动模式忽略浏览器播放。
@@ -95,7 +97,7 @@ macOS 桌面歌词。跟随正在播放的音乐客户端，把同步歌词和�
 ```sh
 make run      # 开发启动，按 r 热重载，按 q 退出
 make start    # 打开上次构建的发布版，首次会自动构建
-make build    # 构建发布版，并生成 LyricFlow.dmg
+make build    # 构建发布版，并生成 LyricFlow.pkg
 make package  # 与 make build 相同
 make check    # 静态分析和测试
 ```
@@ -103,7 +105,7 @@ make check    # 静态分析和测试
 `make build` 生成：
 
 - 应用：`build/macos/Build/Products/Release/LyricFlow.app`
-- 安装盘：项目根目录的 `LyricFlow.dmg`
+- 安装包：项目根目录的 `LyricFlow.pkg`
 
 自定义 Xcode 路径：
 
@@ -120,6 +122,14 @@ build/check-spectrum
 ```
 
 在线歌词检查只请求固定测试曲目。频谱检查只使用生成的正弦波和静音。
+
+## 自动发布
+
+合并 PR 到 `main` 后，[GitHub Actions](.github/workflows/release.yml) 会核对合并提交，在 macOS 上运行测试、构建并校验安装包，然后发布 GitHub Release。每个版本附带自动生成的更新说明、`LyricFlow.pkg` 和 `LyricFlow.pkg.sha256`。直接推送会跳过构建和发布。发布任务需要仓库内容写入权限。
+
+工作流将运行序号分别加到 `pubspec.yaml` 的补丁号和构建号。例如，基础版本为 `1.0.0+1` 时，第 1 次运行生成 `v1.0.1`，构建号为 2。跳过或失败的运行可能造成跳号。重新运行同一次工作流会沿用原版本号。本地打包仍使用项目声明的版本。
+
+下载两个附件后，在同一目录执行 `shasum -a 256 -c LyricFlow.pkg.sha256` 即可校验安装包。
 
 ## 限制
 

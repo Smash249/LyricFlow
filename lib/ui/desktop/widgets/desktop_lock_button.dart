@@ -1,4 +1,5 @@
 import 'package:lyric_flow/data/services/platform_bridge.dart';
+import 'package:lyric_flow/l10n/app_translations.dart';
 import 'package:lyric_flow/ui/core/getx_material.dart';
 
 class DesktopLockButton extends StatelessWidget {
@@ -38,7 +39,7 @@ class DesktopLockButton extends StatelessWidget {
           child: SizedBox.square(
             dimension: buttonSize,
             child: IconButton(
-              tooltip: locked ? '已锁定，点击解锁' : '已解锁，点击锁定并穿透鼠标',
+              tooltip: locked ? AppText.lockedHint.tr : AppText.unlockedHint.tr,
               padding: EdgeInsets.zero,
               mouseCursor: SystemMouseCursors.click,
               onPressed: () => bridge.invokeMethod(locked ? 'unlock' : 'lock'),

@@ -1,19 +1,23 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:get/get.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show Locale, WidgetsBinding, WidgetsBindingObserver;
+import 'package:get/get.dart';
 import 'package:lyric_flow/data/repositories/lyrics_repository.dart';
 import 'package:lyric_flow/data/services/lyrics/lyric_parser.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
 import 'package:lyric_flow/data/services/overlay_snapshot.dart';
+import 'package:lyric_flow/data/services/platform_bridge.dart';
 import 'package:lyric_flow/domain/models/lyrics.dart';
 import 'package:lyric_flow/domain/models/music_player.dart';
+import 'package:lyric_flow/l10n/app_translations.dart';
 import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
 
-class PlaybackController extends GetxController {
+class PlaybackController extends GetxController with WidgetsBindingObserver {
   PlaybackController(this.store);
   final LyricsRepository store;
+  AppLanguage language = AppLanguage.system;
   final look = LyricStyle();
   final clock = Stopwatch()..start();
   static const stageId = 'stage';
@@ -28,9 +32,11 @@ class PlaybackController extends GetxController {
   bool desktop = false, demo = true, locked = false;
   bool capture = false, online = false;
   Track? track;
+  int? _coverID;
+  Uint8List? artwork;
   MusicPlayer player = MusicPlayer.auto, activePlayer = MusicPlayer.auto;
   Map<String, Uint8List> playerIcons = {};
-  String source = '正在连接播放器', audio = '未开启';
+  String source = AppText.connectingPlayer, audio = AppText.disabled;
   List<Line> lines = [];
   List<double> bands = [];
   bool _hidden = false;
@@ -66,6 +72,7 @@ class PlaybackController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_initialize());
   }
 
@@ -73,6 +80,7 @@ class PlaybackController extends GetxController {
     bridge.setMethodCallHandler(_onEvent);
     final settings = await bridge.invokeMapMethod('init') ?? {};
     if (isClosed) return;
+    _setLanguage(AppLanguage.fromCode(settings['language']));
     look.load(settings);
     player = MusicPlayer.fromId(settings['player']);
     playerIcons = (settings['playerIcons'] as Map? ?? {})
@@ -85,6 +93,7 @@ class PlaybackController extends GetxController {
       await bridge.invokeMethod('overlayReady');
       return;
     }
+    _syncMenu();
     if (capture) setCapture(true);
     if (online && track != null) unawaited(reload());
     _changed();
@@ -97,6 +106,7 @@ class PlaybackController extends GetxController {
     unawaited(
       bridge.invokeMethod<void>('snapshot', {
         'look': look.json,
+        'language': language.resolvedCode,
         'online': online,
         'capture': capture,
         'source': source,
@@ -120,6 +130,7 @@ class PlaybackController extends GetxController {
             duration: (current[2] as num).toDouble(),
           );
     if (data.containsKey('lines')) lines = decodeLines(data['lines']);
+    _setLanguage(AppLanguage.fromCode(data['language']));
     look.load(data['look']);
     online = data['online'];
     capture = data['capture'];
@@ -210,6 +221,12 @@ class PlaybackController extends GetxController {
           _refreshStage();
         }
         return;
+      case 'artwork':
+        final cover = call.arguments as Map;
+        if (desktop || _coverID == null || cover['coverID'] != _coverID) return;
+        artwork = cover['bytes'] as Uint8List;
+        if (!_hidden) update();
+        return;
       case 'track':
         final data = call.arguments as Map;
         final incomingPlayer = MusicPlayer.fromId(data['player']);
@@ -221,7 +238,7 @@ class PlaybackController extends GetxController {
           }
         }
         if (data['title'] == null) {
-          final status = data['status'] as String? ?? '请播放一首歌';
+          final status = data['status'] as String? ?? AppText.playSong;
           if (track == null) {
             _absent?.cancel();
             source = status;
@@ -244,6 +261,10 @@ class PlaybackController extends GetxController {
             artist: data['artist'],
             duration: (data['duration'] as num).toDouble(),
           );
+          if (_coverID != data['coverID']) {
+            _coverID = data['coverID'] as int?;
+            artwork = null;
+          }
           final incoming = (data['position'] as num).toDouble();
           final rate = (data['rate'] as num).toDouble();
           final predicted =
@@ -271,7 +292,7 @@ class PlaybackController extends GetxController {
     final current = track;
     if (current == null) return;
     final id = ++_request;
-    source = '正在匹配歌词…';
+    source = AppText.matching;
     _changed();
     try {
       final result = await store.load(current, online: online, reload: force);
@@ -280,7 +301,7 @@ class PlaybackController extends GetxController {
       source = result.source;
       if (lines.isNotEmpty) demo = false;
     } catch (_) {
-      if (id == _request) source = '歌词读取失败，请重试';
+      if (id == _request) source = AppText.lyricsError;
     }
     _changed();
   }
@@ -292,16 +313,16 @@ class PlaybackController extends GetxController {
     if (raw == null || isClosed || current != track) return;
     final parsed = parseLrc(raw);
     if (parsed.isEmpty) {
-      source = '请选择 UTF-8 时间轴 LRC（≤ 2 MB）';
+      source = AppText.chooseLrc;
     } else {
       ++_request;
       lines = parsed;
       demo = false;
-      source = '本地 LRC';
+      source = AppText.localLrc;
       try {
         await store.save(current, raw);
       } catch (_) {
-        if (current == track) source = '本次有效，未能保存到本地';
+        if (current == track) source = AppText.saveFailed;
       }
     }
     _changed();
@@ -318,11 +339,34 @@ class PlaybackController extends GetxController {
     });
   }
 
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (language != AppLanguage.system || !language.apply()) return;
+    if (!desktop) _syncMenu();
+    _changed();
+  }
+
+  void _setLanguage(AppLanguage next) {
+    if (language == next) return;
+    language = next;
+    next.apply();
+  }
+
+  void _syncMenu() =>
+      unawaited(bridge.invokeMethod<void>('localize', AppTranslations.menu));
+
+  void selectLanguage(AppLanguage next) {
+    if (language == next) return;
+    changeSettings(() => _setLanguage(next));
+    _syncMenu();
+  }
+
   void changeSettings(void Function() change) {
     change();
     _changed();
     bridge.invokeMethod('save', {
       ...look.json,
+      'language': language.code,
       'player': player.id,
       'online': online,
       'capture': capture,
@@ -333,6 +377,8 @@ class PlaybackController extends GetxController {
     _absent?.cancel();
     _absent = null;
     _request++;
+    _coverID = null;
+    artwork = null;
     track = null;
     activePlayer = MusicPlayer.auto;
     lines = [];
@@ -345,8 +391,8 @@ class PlaybackController extends GetxController {
     changeSettings(() {
       player = next;
       _resetTrack();
-      source = '正在连接播放器';
-      if (capture) audio = '等待播放器输出音频';
+      source = AppText.connectingPlayer;
+      if (capture) audio = AppText.waitingAudio;
     });
   }
 
@@ -360,7 +406,7 @@ class PlaybackController extends GetxController {
       capture = value;
       if (value) demo = false;
       bands = [];
-      audio = value ? '正在连接…' : '未开启';
+      audio = value ? AppText.connecting : AppText.disabled;
     });
     bridge.invokeMethod('capture', value);
   }
@@ -372,6 +418,7 @@ class PlaybackController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     bridge.setMethodCallHandler(null);
     _ticker?.cancel();
     _silence?.cancel();

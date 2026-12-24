@@ -14,7 +14,9 @@ import 'package:lyric_flow/ui/desktop/widgets/desktop_lock_button.dart';
 import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
 import 'package:lyric_flow/ui/playback/widgets/lyric_stage.dart';
 import 'package:lyric_flow/ui/playback/widgets/lyric_roll.dart';
+import 'package:lyric_flow/ui/settings/widgets/effect_icon.dart';
 import 'package:lyric_flow/ui/settings/widgets/settings_screen.dart';
+import 'package:lyric_flow/ui/settings/widgets/spectrum_thumbnail.dart';
 
 void main() {
   testWidgets(
@@ -24,7 +26,9 @@ void main() {
       final calls = <String>[];
       messenger.setMockMethodCallHandler(bridge, (call) async {
         calls.add(call.method);
-        return call.method == 'init' ? <String, dynamic>{} : null;
+        return call.method == 'init'
+            ? <String, dynamic>{'language': 'zh'}
+            : null;
       });
       Future<void> send(String method, Object value) async {
         await messenger.handlePlatformMessage(
@@ -73,6 +77,31 @@ void main() {
       await tester.pump();
       expect(Get.find<PlaybackController>().look.pinned, isFalse);
       await hover(find.text('音柱'), SystemMouseCursors.click);
+      final icons = find.byType(EffectIcon);
+      expect(
+        icons,
+        findsNWidgets(
+          motionNames.length +
+              LineTransition.values.length +
+              TransitionSpeed.values.length,
+        ),
+      );
+      await hover(icons.first, SystemMouseCursors.click);
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(find.text(motionHints.first.$2), findsOneWidget);
+      expect(find.byTooltip('每次换行过渡持续 420 毫秒'), findsOneWidget);
+      final thumbnails = find.byType(SpectrumThumbnail);
+      expect(
+        tester.widgetList<SpectrumThumbnail>(thumbnails).map((w) => w.mode),
+        waveIds,
+      );
+      for (final mode in [8, 9]) {
+        final target = thumbnails.at(waveIds.indexOf(mode));
+        await hover(target, SystemMouseCursors.click);
+        await tester.tap(target);
+        await tester.pump();
+        expect(Get.find<PlaybackController>().look.wave, mode);
+      }
       await hover(find.text('显示桌面歌词'), SystemMouseCursors.click);
       await hover(find.text('LyricFlow'), SystemMouseCursors.grab);
       final controller = Get.find<PlaybackController>();
@@ -199,7 +228,7 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(bridge, (call) async {
       calls.add(call);
-      return call.method == 'init' ? <String, dynamic>{} : null;
+      return call.method == 'init' ? <String, dynamic>{'language': 'zh'} : null;
     });
     Future<void> locked(bool value) async {
       await messenger.handlePlatformMessage(
@@ -242,7 +271,7 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(bridge, (call) async {
       calls.add(call);
-      if (call.method == 'init') return <String, dynamic>{};
+      if (call.method == 'init') return <String, dynamic>{'language': 'zh'};
       if (call.method == 'import') return '[00:00]开始\n[00:02]中间\n[00:08]结束';
       return null;
     });

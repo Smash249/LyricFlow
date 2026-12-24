@@ -13,7 +13,7 @@ Desktop lyrics for macOS. LyricFlow follows the music app you are playing and sh
 It supports NetEase Cloud Music, QQ Music, Spotify, and Apple Music. The app runs from the menu bar. The lyric window can be locked and click through the mouse.
 
 <p align="center">
-  <img src="docs/desktop.png" alt="LyricFlow settings and preview" width="720" />
+  <img src="docs/desktop_en.png" alt="LyricFlow settings and preview" width="720" />
 </p>
 
 ## Features
@@ -37,15 +37,17 @@ The current release build targets Apple Silicon. Lyric sync depends on the playe
 
 ## Install
 
-1. Open `LyricFlow.dmg`
-2. Drag `LyricFlow` into Applications
-3. Open LyricFlow from Applications
+1. If LyricFlow is running, right-click its menu bar icon and choose Quit.
+2. Double-click `LyricFlow.pkg` and follow the macOS Installer prompts.
+3. Open LyricFlow from Applications. Both installs and upgrades target `/Applications/LyricFlow.app`.
 
-This is a locally signed app and is not notarized by Apple. If macOS says the developer cannot be verified, right-click LyricFlow in Applications and choose Open.
+This build is for local testing. The app uses an ad hoc signature. The installer has no Developer ID Installer signature or Apple notarization.
 
 After launch, look at the menu bar in the top-right corner. Click the LyricFlow icon to open settings.
 
 ## Usage
+
+LyricFlow follows the first supported macOS language preference and falls back to English. It supports Simplified and Traditional Chinese, English, Japanese, Korean, Spanish, French, German, Brazilian Portuguese, Italian and Russian. Use the globe in the settings header to override this or restore Follow system. The choice is saved automatically and does not change song lyrics or translations.
 
 1. Open a supported music app and play a song. LyricFlow shows desktop lyrics automatically, and waits when nothing is playing.
 2. In the top-right of settings, choose Auto Detect, or follow one client. Auto mode ignores browser playback.
@@ -95,7 +97,7 @@ You need Flutter 3.50.1, Dart 3.14, and Xcode. The first build downloads and ver
 ```sh
 make run      # Start a development build; press r to hot reload, q to quit
 make start    # Open the last release build, building it first if needed
-make build    # Build the release app and create LyricFlow.dmg
+make build    # Build the release app and create LyricFlow.pkg
 make package  # Same as make build
 make check    # Static analysis and tests
 ```
@@ -103,7 +105,7 @@ make check    # Static analysis and tests
 `make build` produces:
 
 - App: `build/macos/Build/Products/Release/LyricFlow.app`
-- Disk image: `LyricFlow.dmg` in the project root
+- Installer package: `LyricFlow.pkg` in the project root
 
 To use a custom Xcode path:
 
@@ -120,6 +122,14 @@ build/check-spectrum
 ```
 
 The online lyric check requests only a fixed test track. The spectrum check uses generated sine waves and silence only.
+
+## Automatic releases
+
+After a pull request merges into `main`, [GitHub Actions](.github/workflows/release.yml) checks the merge commit, runs the tests on macOS, builds the installer and publishes a GitHub Release with generated notes, `LyricFlow.pkg` and `LyricFlow.pkg.sha256`. Direct pushes skip the build and release. The publish job needs permission to write repository contents.
+
+The workflow adds its run number to the patch and build numbers in `pubspec.yaml`. For example, run 1 with base `1.0.0+1` produces `v1.0.1` (build 2). Skipped and failed runs can leave gaps. Re-run a failed workflow to retry the same version. Local builds keep the declared version.
+
+Verify both downloaded files in the same directory with `shasum -a 256 -c LyricFlow.pkg.sha256`.
 
 ## Limitations
 

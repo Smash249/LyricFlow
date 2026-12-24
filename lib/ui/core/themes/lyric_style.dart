@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:lyric_flow/l10n/zh_cn.dart';
 import 'package:lyric_flow/ui/core/themes/line_transition.dart';
 
 const palettes = [
@@ -9,17 +10,24 @@ const palettes = [
 ];
 
 // Indices are persisted in macOS preferences. Append new styles at the end.
-const motionNames = ['逐行流光', '节拍呼吸', '静态', '逐字弹跳', '波浪起伏', '追光'];
+const motionNames = [
+  AppText.flow,
+  AppText.pulse,
+  AppText.still,
+  AppText.bounce,
+  AppText.wave,
+  AppText.spotlight,
+];
 // Keep stored IDs independent of the order shown in settings.
 const waveOptions = {
-  0: '光幕',
-  1: '折纸',
-  4: '音柱',
-  5: '山峦',
-  7: '矩阵',
-  8: '琴弦',
-  9: '焰羽',
-  3: '关闭',
+  0: AppText.veil,
+  1: AppText.fold,
+  4: AppText.bars,
+  5: AppText.peaks,
+  7: AppText.grid,
+  8: AppText.strings,
+  9: AppText.flame,
+  3: AppText.off,
 };
 final waveIds = waveOptions.keys.toList(growable: false);
 final waveNames = waveOptions.values.toList(growable: false);
