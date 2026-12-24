@@ -22,9 +22,19 @@ plutil -replace 0.BundleOverwriteAction -string upgrade "$components"
 pkgbuild --root "$work/root" --component-plist "$components" \
   --identifier "$identifier.pkg" --version "$version.$build" \
   --install-location /Applications "$work/LyricFlow.pkg"
-productbuild --package "$work/LyricFlow.pkg" "$work/Installer.pkg"
+tool_dir=$(cd "$(dirname "$0")" && pwd)
+swift "$tool_dir/installer/resources.swift" "$work/Resources" "$tool_dir/../docs/logo.png" "$version"
+# Keep productbuild's inferred architectures, choices and package metadata.
+productbuild --synthesize --package "$work/LyricFlow.pkg" "$work/base.xml"
+sed "/<installer-gui-script /r $tool_dir/installer/branding.xml" "$work/base.xml" > "$work/Distribution.xml"
+productbuild --distribution "$work/Distribution.xml" --resources "$work/Resources" \
+  --package-path "$work" "$work/Installer.pkg"
 
 pkgutil --expand-full "$work/Installer.pkg" "$work/expanded"
+grep -q '<title>LyricFlow</title>' "$work/expanded/Distribution"
+for resource in "$work/Resources/"*.png "$work/Resources/"*.lproj/*.rtf; do
+  test -s "$work/expanded/Resources/${resource#"$work/Resources/"}"
+done
 component="$work/expanded/LyricFlow.pkg"
 grep -q 'install-location="/Applications"' "$component/PackageInfo"
 grep -q 'relocatable="false"' "$component/PackageInfo"
