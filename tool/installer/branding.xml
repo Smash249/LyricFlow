@@ -1,0 +1,5 @@
+    <title>LyricFlow</title>
+    <background file="Sidebar.png" alignment="bottomleft" scaling="none"/>
+    <background-darkAqua file="SidebarDark.png" alignment="bottomleft" scaling="none"/>
+    <welcome file="Welcome.rtf"/>
+    <conclusion file="Conclusion.rtf"/>
