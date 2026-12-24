@@ -119,3 +119,7 @@ build/check-spectrum
 ## 第三方组件
 
 media-control 与 MediaRemoteAdapter 使用 BSD 3-Clause 许可，见 [`tool/Media-LICENSE.txt`](tool/Media-LICENSE.txt)。
+
+## 许可
+
+LyricFlow 使用 [Apache License 2.0](LICENSE)。
