@@ -34,12 +34,27 @@ void main() {
       });
       controller.onInit();
       await tester.pump();
-      Future<void> send(MusicPlayer app) async {
+      Future<void> cover(int id) async {
+        await messenger.handlePlatformMessage(
+          bridge.name,
+          bridge.codec.encodeMethodCall(
+            MethodCall('artwork', {
+              'coverID': id,
+              'bytes': Uint8List.fromList([id]),
+            }),
+          ),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      Future<void> send(MusicPlayer app, {int? id}) async {
         await messenger.handlePlatformMessage(
           bridge.name,
           bridge.codec.encodeMethodCall(
             MethodCall('track', {
               'player': app.id,
+              'coverID': id ?? app.index,
               'title': '测试',
               'artist': '歌手',
               'duration': 180.0,
@@ -56,13 +71,27 @@ void main() {
       expect(controller.track, isNull);
       await send(MusicPlayer.qq);
       expect(controller.activePlayer, MusicPlayer.qq);
+      await cover(MusicPlayer.qq.index);
+      expect(controller.artwork, [MusicPlayer.qq.index]);
+      await send(MusicPlayer.qq);
+      expect(controller.artwork, [MusicPlayer.qq.index]);
+      await send(MusicPlayer.qq, id: 90);
+      expect(controller.artwork, isNull);
+      await cover(MusicPlayer.qq.index);
+      expect(controller.artwork, isNull);
+      await cover(90);
+      expect(controller.artwork, [90]);
       controller.selectPlayer(MusicPlayer.auto);
+      expect(controller.artwork, isNull);
       await tester.pump();
       expect(saved, 'auto');
       expect(controller.track, isNull);
       await send(MusicPlayer.spotify);
       controller.bands = [.7];
       await send(MusicPlayer.apple);
+      await cover(MusicPlayer.apple.index);
+      await cover(MusicPlayer.spotify.index);
+      expect(controller.artwork, [MusicPlayer.apple.index]);
       expect(controller.bands, isEmpty);
       expect(controller.activePlayer, MusicPlayer.apple);
       expect(repository.requests, hasLength(3));

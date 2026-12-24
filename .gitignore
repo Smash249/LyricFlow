@@ -33,6 +33,7 @@ migrate_working_dir/
 /build/
 /LyricFlow.app/
 /LyricFlow.dmg
+/LyricFlow.pkg
 /coverage/
 
 # Symbolication related

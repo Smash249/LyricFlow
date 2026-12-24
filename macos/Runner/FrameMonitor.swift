@@ -78,9 +78,13 @@ final class FrameMonitor {
     }
   }
 
-  var summary: String {
-    let status = stalled ? " · 等待画面恢复" : ""
-    return "\(name)   慢帧 \(slow)/\(frames) · 峰值 \(Int((Double(worstUs) / 1000).rounded())) ms · 停顿 \(stalls)\(status)"
+  var summary: String { localizedSummary([:]) }
+
+  func localizedSummary(_ labels: [String: String]) -> String {
+    func text(_ key: String) -> String { labels[key] ?? key }
+    let status = stalled ? " · " + text("等待画面恢复") : ""
+    let peak = Int((Double(worstUs) / 1000).rounded())
+    return "\(text(name))   \(text("慢帧")) \(slow)/\(frames) · \(text("峰值")) \(peak) ms · \(text("停顿")) \(stalls)\(status)"
   }
 
   func reset() {

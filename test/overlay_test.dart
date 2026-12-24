@@ -19,7 +19,9 @@ void main() {
       final calls = <String>[];
       messenger.setMockMethodCallHandler(bridge, (call) async {
         calls.add(call.method);
-        if (call.method == 'init') return {'overlay': overlay};
+        if (call.method == 'init') {
+          return {'overlay': overlay, 'language': 'zh'};
+        }
         if (call.method == 'snapshot') updates.add(call.arguments);
         return null;
       });

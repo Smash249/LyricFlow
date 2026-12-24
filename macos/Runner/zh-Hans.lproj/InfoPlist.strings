@@ -1,0 +1,1 @@
+"NSAudioCaptureUsageDescription" = "实时分析当前播放器的频谱，用于桌面动画。音频仅在本机处理，不录制、不上传。";

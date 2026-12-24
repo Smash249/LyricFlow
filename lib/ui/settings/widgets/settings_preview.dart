@@ -1,3 +1,4 @@
+import 'package:lyric_flow/l10n/app_translations.dart';
 import 'package:lyric_flow/ui/core/getx_material.dart';
 import 'package:lyric_flow/ui/core/themes/app_colors.dart';
 import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
@@ -52,9 +53,9 @@ class SettingsPreview extends StatelessWidget {
                 Expanded(
                   child: Text(
                     s.preview
-                        ? '样式预览 · 模拟频谱'
+                        ? AppText.samplePreview.tr
                         : s.track == null
-                        ? s.source
+                        ? s.source.tr
                         : '${s.track!.title}  /  ${s.track!.artist}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -68,7 +69,7 @@ class SettingsPreview extends StatelessWidget {
                   ),
                   onPressed: s.togglePreview,
                   child: Text(
-                    s.preview ? '查看当前歌曲' : '预览效果',
+                    s.preview ? AppText.nowPlaying.tr : AppText.preview.tr,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),

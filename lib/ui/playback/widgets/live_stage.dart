@@ -29,7 +29,7 @@ class LiveStage extends StatelessWidget {
         ms: s.ms,
         lines: s.preview ? exampleLines : s.lines,
         bands: s.visibleBands,
-        hint: s.source,
+        hint: s.source.tr,
       ),
     ),
   );

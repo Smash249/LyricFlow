@@ -1,7 +1,50 @@
 import Cocoa
+import ImageIO
+
+private struct CoverKey: Equatable {
+  let player: MusicPlayer
+  let fields: [String?]
+
+  init(_ player: MusicPlayer, _ track: [String: Any]) {
+    self.player = player
+    fields = ["title", "artist", "album", "contentItemIdentifier"].map { track[$0] as? String }
+  }
+}
+
+// Use ImageIO downsampling off the main thread. Never send full artwork to Flutter.
+private func thumbnail(_ encoded: String?) -> Data? {
+  guard let encoded, encoded.utf8.count <= 16 * 1024 * 1024,
+        let bytes = Data(base64Encoded: encoded),
+        let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return nil }
+  let options: [CFString: Any] = [
+    kCGImageSourceCreateThumbnailFromImageAlways: true,
+    kCGImageSourceCreateThumbnailWithTransform: true,
+    kCGImageSourceThumbnailMaxPixelSize: 96
+  ]
+  guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    else { return nil }
+  let output = NSMutableData()
+  guard let dest = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil)
+    else { return nil }
+  CGImageDestinationAddImage(dest, image, nil)
+  return CGImageDestinationFinalize(dest) ? output as Data : nil
+}
 
 final class Playback {
   var onTrack: (([String: Any]) -> Void)?
+  var onArtwork: ((Int, Data) -> Void)?
+  var panelVisible = false
+  private var coverKey: CoverKey? {
+    didSet {
+      if coverKey != oldValue {
+        coverID += 1
+        coverAttempts = 0
+      }
+    }
+  }
+  private var coverID = 0
+  private var coverAttempts = 0
+  private static let maxAttempts = 3
   var onPlayer: ((MusicPlayer?) -> Void)?
   private var selection = PlayerSelection()
   private var candidates: [MusicPlayer] = []
@@ -28,10 +71,10 @@ final class Playback {
   private var retry: DispatchWorkItem?
   private let executable = Bundle.main.resourceURL!.appendingPathComponent("Media/bin/media-control")
 
-  private func process(_ arguments: [String], pipe: Pipe) -> Process {
+  private func process(_ arguments: [String], pipe: Pipe, artwork: Bool = false) -> Process {
     let process = Process()
     process.executableURL = executable
-    process.arguments = arguments + ["--no-artwork", "--micros"]
+    process.arguments = arguments + ["--micros"] + (artwork ? [] : ["--no-artwork"])
     process.standardOutput = pipe
     process.standardError = FileHandle.nullDevice
     return process
@@ -46,6 +89,7 @@ final class Playback {
     audioPlayer = player
     revision += 1
     misses = 0
+    coverKey = CoverKey(player, track)
     lastItem = track
     retry?.cancel()
     retry = nil
@@ -55,7 +99,7 @@ final class Playback {
     let elapsed = (track["elapsedTimeMicros"] as? Double ?? 0) / 1e6
     let duration = (track["durationMicros"] as? Double ?? 0) / 1e6
     let position = max(0, elapsed + max(0, now - stamp) * rate)
-    onTrack?(["player": player.rawValue, "title": title, "artist": track["artist"] as? String ?? "",
+    onTrack?(["coverID": coverID, "player": player.rawValue, "title": title, "artist": track["artist"] as? String ?? "",
               "duration": duration, "rate": rate,
               "position": duration > 0 ? min(duration, position) : position])
   }
@@ -75,6 +119,7 @@ final class Playback {
       scheduleRetry()
       return
     }
+    coverKey = nil
     lastItem = nil
     clearActive()
     onTrack?(["status": status])
@@ -146,7 +191,10 @@ final class Playback {
     guard let target = selection.nextPoll(candidates) else { return }
     let initial = revision
     let pipe = Pipe()
-    let task = process(["get", "--bundle-id=\(target.rawValue)"], pipe: pipe)
+    // Reuse the regular poll, with bounded retries for late artwork.
+    let fetchCover = panelVisible && coverAttempts < Self.maxAttempts &&
+      (coverKey == nil || coverKey?.player == target)
+    let task = process(["get", "--bundle-id=\(target.rawValue)"], pipe: pipe, artwork: fetchCover)
     poll = task
     pollStarted = Date()
     do { try task.run() } catch {
@@ -157,16 +205,25 @@ final class Playback {
     DispatchQueue.global(qos: .utility).async { [weak self] in
       let data = pipe.fileHandleForReading.readDataToEndOfFile()
       let results = self?.items(from: data)
+      let valid = results?.filter {
+        ($0["title"] as? String)?.isEmpty == false && (MusicPlayer.identify($0) ?? target) == target
+      }
+      var match = valid?.first(where: { $0["playing"] as? Bool == true }) ?? valid?.first
+      let encoded = match?.removeValue(forKey: "artworkData") as? String
+      let cover = fetchCover ? thumbnail(encoded) : nil
+      let item = match
       DispatchQueue.main.async { [weak self] in
         guard let self, self.poll === task else { return }
         self.poll = nil
-        guard initial == self.revision else { return }
-        let valid = results?.filter {
-          ($0["title"] as? String)?.isEmpty == false && (MusicPlayer.identify($0) ?? target) == target
-        }
-        if let item = valid?.first(where: { $0["playing"] as? Bool == true }) ?? valid?.first {
-          self.publish(item, target: target)
-        } else if self.selection.active == target || self.selection.active == nil {
+        if let item {
+          if initial == self.revision { self.publish(item, target: target) }
+          guard fetchCover, self.panelVisible, self.coverKey == CoverKey(target, item) else { return }
+          self.coverAttempts += 1
+          if let cover {
+            self.coverAttempts = Self.maxAttempts
+            self.onArtwork?(self.coverID, cover)
+          }
+        } else if initial == self.revision && (self.selection.active == target || self.selection.active == nil) {
           self.noteMiss(results == nil ? "无法获取媒体信息" : "请播放一首歌")
         }
       }
@@ -179,6 +236,7 @@ final class Playback {
     retry?.cancel()
     retry = nil
     misses = 0
+    coverKey = nil
     lastItem = nil
     for task in [stream, poll].compactMap({ $0 }) where task.isRunning { task.terminate() }
     stream = nil

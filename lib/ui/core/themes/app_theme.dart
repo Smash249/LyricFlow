@@ -22,9 +22,19 @@ abstract final class AppTheme {
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 380),
     ),
-    sliderTheme: const SliderThemeData(
-      trackHeight: 3,
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
+    sliderTheme: SliderThemeData(
+      trackHeight: 2,
+      activeTrackColor: mint,
+      inactiveTrackColor: const Color(0xff41454e),
+      thumbColor: const Color(0xffe6fff8),
+      overlayColor: const Color(0x208af4d9),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      thumbShape: const RoundSliderThumbShape(
+        enabledThumbRadius: 5,
+        elevation: 0,
+        pressedElevation: 1,
+      ),
     ),
     visualDensity: VisualDensity.compact,
   );

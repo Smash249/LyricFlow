@@ -1,8 +1,11 @@
+import 'package:lyric_flow/l10n/app_translations.dart';
 import 'package:lyric_flow/ui/core/getx_material.dart';
 import 'package:lyric_flow/ui/core/themes/app_colors.dart';
 import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
 import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
+import 'package:lyric_flow/ui/settings/widgets/effect_icon.dart';
 import 'package:lyric_flow/ui/settings/widgets/effect_selector.dart';
+import 'package:lyric_flow/ui/settings/widgets/spectrum_thumbnail.dart';
 import 'package:lyric_flow/ui/settings/widgets/transition_controls.dart';
 
 class SettingsControls extends StatelessWidget {
@@ -23,10 +26,14 @@ class SettingsControls extends StatelessWidget {
     child: Row(
       children: [
         SizedBox(
-          width: 33,
-          child: Text(
-            label,
-            style: const TextStyle(color: quiet, fontSize: 13),
+          width: 41,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label.tr,
+              style: const TextStyle(color: quiet, fontSize: 13),
+            ),
           ),
         ),
         Expanded(
@@ -75,16 +82,20 @@ class SettingsControls extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      title,
+                      title.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
+                        height: 1.15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      detail,
+                      detail.tr,
                       maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 11,
                         color: quiet,
@@ -123,8 +134,13 @@ class SettingsControls extends StatelessWidget {
         child: Column(
           children: [
             EffectSelector(
-              label: '配色',
-              names: const ['极光', '落日', '霓虹', '月白'],
+              label: AppText.color,
+              names: const [
+                AppText.aurora,
+                AppText.sunset,
+                AppText.neon,
+                AppText.moon,
+              ],
               selected: look.palette,
               onSelect: (i) => s.changeSettings(() => look.palette = i),
               swatches: true,
@@ -132,8 +148,10 @@ class SettingsControls extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             EffectSelector(
-              label: '动画',
+              label: AppText.motion,
               names: motionNames,
+              hint: (i) => motionHints[i],
+              colors: look.colors,
               columns: 3,
               selected: look.motion,
               onSelect: (i) => s.changeSettings(() => look.motion = i),
@@ -142,8 +160,9 @@ class SettingsControls extends StatelessWidget {
             TransitionControls(s),
             const SizedBox(height: 10),
             EffectSelector(
-              label: '频谱',
+              label: AppText.spectrum,
               names: waveNames,
+              leading: (i) => SpectrumThumbnail(waveIds[i], look.colors),
               columns: 4,
               selected: waveIds.indexOf(look.wave),
               onSelect: (i) => s.changeSettings(() => look.wave = waveIds[i]),
@@ -162,7 +181,7 @@ class SettingsControls extends StatelessWidget {
         child: Column(
           children: [
             slider(
-              '字号',
+              AppText.fontSize,
               '${look.font.round()} px',
               look.font,
               20,
@@ -171,7 +190,7 @@ class SettingsControls extends StatelessWidget {
               (v) => look.font = v,
             ),
             slider(
-              '提前',
+              AppText.offset,
               '${look.offset.toStringAsFixed(1)} s',
               look.offset,
               -5,
@@ -181,15 +200,15 @@ class SettingsControls extends StatelessWidget {
             ),
             const Divider(height: 15, color: Colors.white10),
             EffectSelector(
-              label: '频谱',
-              names: const ['跟随歌词', 'Dock 上沿'],
+              label: AppText.spectrum,
+              names: const [AppText.followLyrics, AppText.dockEdge],
               selected: look.dockSpectrum ? 1 : 0,
               columns: 2,
               onSelect: (i) =>
                   s.changeSettings(() => look.dockSpectrum = i == 1),
             ),
             slider(
-              '宽度',
+              AppText.width,
               '${(look.spectrumWidth * 100).round()}%',
               look.spectrumWidth,
               .2,
@@ -198,23 +217,28 @@ class SettingsControls extends StatelessWidget {
               (v) => look.spectrumWidth = v,
             ),
             const Divider(height: 15, color: Colors.white10),
-            toggle('在线歌词', '优先匹配逐字歌词', s.online, s.setOnline),
             toggle(
-              '实时音频',
-              s.capture ? s.audio : '分析当前播放器音频，需系统授权',
+              AppText.onlineLyrics,
+              AppText.onlineHint,
+              s.online,
+              s.setOnline,
+            ),
+            toggle(
+              AppText.liveAudio,
+              s.capture ? localizedAudio(s.audio) : AppText.liveAudioHint,
               s.capture,
               s.setCapture,
             ),
             const Divider(height: 15, color: Colors.white10),
             toggle(
-              '双行歌词',
-              '优先显示译文，否则显示下一句',
+              AppText.twoLines,
+              AppText.twoLinesHint,
               look.doubleLine,
               (v) => s.changeSettings(() => look.doubleLine = v),
             ),
             toggle(
-              '窗口置顶',
-              look.pinned ? '显示在其他窗口上方' : '桌面层 · 位于普通窗口下方',
+              AppText.alwaysOnTop,
+              look.pinned ? AppText.aboveWindows : AppText.behindWindows,
               look.pinned,
               (v) => s.changeSettings(() => look.pinned = v),
             ),

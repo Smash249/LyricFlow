@@ -1,4 +1,5 @@
 import 'package:lyric_flow/domain/models/music_player.dart';
+import 'package:lyric_flow/l10n/app_translations.dart';
 import 'package:lyric_flow/ui/core/getx_material.dart';
 import 'package:lyric_flow/ui/core/themes/app_colors.dart';
 import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
@@ -25,12 +26,12 @@ class PlayerMenu extends StatelessWidget {
     final automatic = selected == MusicPlayer.auto;
     final current = automatic ? controller.activePlayer : selected;
     final status = controller.track == null
-        ? '等待播放'
+        ? AppText.idle.tr
         : controller.playing
-        ? '播放中'
-        : '已暂停';
+        ? AppText.playing.tr
+        : AppText.paused.tr;
     return PopupMenuButton<MusicPlayer>(
-      tooltip: '选择播放器',
+      tooltip: AppText.choosePlayer.tr,
       position: PopupMenuPosition.under,
       initialValue: selected,
       onSelected: controller.selectPlayer,
@@ -45,7 +46,7 @@ class PlayerMenu extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    player.label,
+                    player.label.tr,
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
@@ -59,25 +60,32 @@ class PlayerMenu extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-          child: Row(
-            children: [
-              _icon(current),
-              const SizedBox(width: 6),
-              if (automatic && current != MusicPlayer.auto)
-                const Text(
-                  '自动 · ',
-                  style: TextStyle(color: quiet, fontSize: 12),
-                ),
-              Text(current.label, style: const TextStyle(fontSize: 12)),
-              Text(
-                ' · $status',
-                style: TextStyle(
-                  color: controller.playing ? mint : quiet,
-                  fontSize: 12,
-                ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 244),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _icon(current),
+                  const SizedBox(width: 6),
+                  if (automatic && current != MusicPlayer.auto)
+                    Text(
+                      AppText.autoPrefix.tr,
+                      style: const TextStyle(color: quiet, fontSize: 12),
+                    ),
+                  Text(current.label.tr, style: const TextStyle(fontSize: 12)),
+                  Text(
+                    ' · $status',
+                    style: TextStyle(
+                      color: controller.playing ? mint : quiet,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const Icon(Icons.expand_more_rounded, size: 17, color: quiet),
+                ],
               ),
-              const Icon(Icons.expand_more_rounded, size: 17, color: quiet),
-            ],
+            ),
           ),
         ),
       ),
