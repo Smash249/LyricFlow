@@ -1,12 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/app.dart';
-import 'package:lyric_flow/bindings/panel_binding.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
-import 'package:lyric_flow/ui/playback/widgets/dock_spectrum.dart';
-import 'package:lyric_flow/ui/playback/widgets/frequency_painter.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_stage.dart';
+import 'package:lyric_flow/app/core/platform/panel_binding.dart';
+import 'package:lyric_flow/app/core/platform/platform_bridge.dart';
+import 'package:lyric_flow/app/modules/desktop/overlay_app.dart';
+import 'package:lyric_flow/app/modules/dock/views/dock_spectrum_view.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/frequency_painter.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_stage.dart';
 
 class _Binding extends AutomatedTestWidgetsFlutterBinding
     with PanelFrameScheduling {}
@@ -39,7 +41,7 @@ void main() {
   testWidgets('Lock while idle, then play with the settings window hidden', (
     tester,
   ) async {
-    await tester.pumpWidget(const LyricFlow());
+    await tester.pumpWidget(const OverlayApp());
     await tester.pump();
     await send('visible', true, channel: panel);
     final idle = {
@@ -66,11 +68,12 @@ void main() {
         [3000, '下一行', '', []],
       ],
     });
-    await send('bands', List.filled(48, .5));
+    await send('bands', Float64List.fromList(List.filled(48, .5)));
     await tester.pump(const Duration(milliseconds: 40));
     final stage = tester.widget<LyricStage>(find.byType(LyricStage));
     expect(stage.playing, isTrue);
     expect(stage.lines.first.text, '首行');
+    expect(stage.bands, isA<Float64List>());
     expect(stage.bands, hasLength(48));
     await send('visible', false, channel: panel);
     expect(binding.framesEnabled, isFalse);
@@ -82,13 +85,13 @@ void main() {
   testWidgets(
     'Only the visible Dock panel may render while the app is hidden',
     (tester) async {
-      await tester.pumpWidget(const DockSpectrum());
+      await tester.pumpWidget(const DockSpectrumView());
       await send('style', {'wave': 5});
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       expect(binding.framesEnabled, isFalse);
       await send('visible', true, channel: panel);
       expect(binding.framesEnabled, isTrue);
-      await send('bands', List.filled(48, .6));
+      await send('bands', Float64List.fromList(List.filled(48, .6)));
       await tester.pump();
       expect(
         find.byWidgetPredicate(

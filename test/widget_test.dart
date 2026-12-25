@@ -3,28 +3,68 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:lyric_flow/app.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
-import 'package:lyric_flow/domain/models/music_player.dart';
-import 'package:lyric_flow/ui/core/getx_material.dart';
-import 'package:lyric_flow/ui/core/themes/app_colors.dart';
-import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
-import 'package:lyric_flow/ui/core/themes/line_transition.dart';
-import 'package:lyric_flow/ui/desktop/widgets/desktop_lock_button.dart';
-import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_stage.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_roll.dart';
-import 'package:lyric_flow/ui/settings/widgets/effect_icon.dart';
-import 'package:lyric_flow/ui/settings/widgets/settings_screen.dart';
-import 'package:lyric_flow/ui/settings/widgets/spectrum_thumbnail.dart';
+import 'package:lyric_flow/app/app.dart';
+import 'package:lyric_flow/app/core/getx_material.dart';
+import 'package:lyric_flow/app/core/platform/platform_bridge.dart';
+import 'package:lyric_flow/app/core/themes/line_transition.dart';
+import 'package:lyric_flow/app/core/themes/lyric_style.dart';
+import 'package:lyric_flow/app/data/models/music_player.dart';
+import 'package:lyric_flow/app/modules/desktop/widgets/desktop_lock_button.dart';
+import 'package:lyric_flow/app/modules/playback/controllers/playback_controller.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_roll.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_stage.dart';
+import 'package:lyric_flow/app/modules/settings/widgets/effect_icon.dart';
+import 'package:lyric_flow/app/modules/settings/widgets/spectrum_thumbnail.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'settings_finders.dart';
 
 void main() {
+  testWidgets('Preset highlight slides and honors reduced motion', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 720);
+    addTearDown(tester.view.reset);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      bridge,
+      (call) async => call.method == 'init' ? {'language': 'zh'} : null,
+    );
+    await tester.pumpWidget(const LyricFlow());
+    await tester.pumpAndSettle();
+    final indicator = find.byKey(const ValueKey('selection-换行'));
+    final start = tester.getRect(indicator);
+    await tester.tap(find.text('直接切换'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final moving = tester.getRect(indicator);
+    await tester.pumpAndSettle();
+    final end = tester.getRect(indicator);
+    expect(moving.top, greaterThan(start.top));
+    expect(moving.top, lessThan(end.top));
+    expect(end.width, greaterThan(start.width));
+    expect(end.contains(tester.getCenter(find.text('直接切换'))), isTrue);
+    final dispatcher = tester.binding.platformDispatcher;
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    await tester.pump();
+    expect(
+      tester.widget<AnimatedPositioned>(indicator).duration,
+      Duration.zero,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'Desktop cursor feedback, effect selection and lock icon placement',
     (tester) async {
       final messenger = tester.binding.defaultBinaryMessenger;
+      double? holdCenter;
       final calls = <String>[];
       messenger.setMockMethodCallHandler(bridge, (call) async {
+        if (call.method == 'holdCenter') holdCenter = call.arguments as double;
         calls.add(call.method);
         return call.method == 'init'
             ? <String, dynamic>{'language': 'zh'}
@@ -67,11 +107,19 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(Get.find<PlaybackController>().player, MusicPlayer.qq);
+      final labelLeft = tester.getTopLeft(find.text('界面语言')).dx;
+      for (final label in ['字号', '提前', '频谱', '宽度', '实时音频', '双行歌词', '窗口置顶']) {
+        expect(
+          tester.getTopLeft(find.text(label).last).dx,
+          closeTo(labelLeft, .1),
+          reason: label,
+        );
+      }
       await hover(find.text('双行歌词'), SystemMouseCursors.click);
-      await hover(find.byType(Slider).first, SystemMouseCursors.click);
-      expect(find.byType(Switch), findsNWidgets(4));
-      await hover(find.byType(Switch).first, SystemMouseCursors.click);
-      final switches = find.byType(Switch);
+      await hover(find.byType(ShadSlider).first, SystemMouseCursors.click);
+      expect(find.byType(ShadSwitch), findsNWidgets(4));
+      await hover(find.byType(ShadSwitch).first, SystemMouseCursors.click);
+      final switches = find.byType(ShadSwitch);
       expect(tester.getRect(switches.first).width, lessThanOrEqualTo(36));
       await tester.tap(switches.last);
       await tester.pump();
@@ -89,7 +137,10 @@ void main() {
       await hover(icons.first, SystemMouseCursors.click);
       await tester.pump(const Duration(milliseconds: 650));
       expect(find.text(motionHints.first.$2), findsOneWidget);
-      expect(find.byTooltip('每次换行过渡持续 420 毫秒'), findsOneWidget);
+      expect(settingsHint('每次换行过渡持续 420 毫秒'), findsOneWidget);
+      await hover(find.text('弹性上浮'), SystemMouseCursors.click);
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(find.text('上浮后轻轻回弹'), findsNothing);
       final thumbnails = find.byType(SpectrumThumbnail);
       expect(
         tester.widgetList<SpectrumThumbnail>(thumbnails).map((w) => w.mode),
@@ -105,6 +156,8 @@ void main() {
       await hover(find.text('显示桌面歌词'), SystemMouseCursors.click);
       await hover(find.text('LyricFlow'), SystemMouseCursors.grab);
       final controller = Get.find<PlaybackController>();
+      expect(find.text('在线歌词匹配'), findsNothing);
+      expect(find.text('导入 LRC'), findsNothing);
       expect(find.byType(PopupMenuButton<LineTransition>), findsNothing);
       for (final option in LineTransition.values) {
         final target = find.text(option.label);
@@ -140,7 +193,7 @@ void main() {
       await send('bands', List<double>.filled(48, .75));
       await hover(find.byType(LyricStage), SystemMouseCursors.grab);
       final openIcon = find.byIcon(Icons.lock_open_rounded);
-      expect(find.byTooltip('已解锁，点击锁定并穿透鼠标'), findsOneWidget);
+      expect(find.byTooltip('已解锁，点击锁定歌词'), findsOneWidget);
       final stage = find.byType(LyricStage);
       expect(find.byType(IconButton), findsOneWidget);
       expect(find.byIcon(Icons.tune), findsNothing);
@@ -173,6 +226,14 @@ void main() {
       double gap(Finder icon) =>
           tester.getTopLeft(lyrics).dy - tester.getBottomRight(icon).dy;
       expect(gap(openIcon), closeTo(15, .01));
+      expect(
+        holdCenter,
+        closeTo(
+          tester.getTopLeft(lyrics).dy +
+              LyricRoll.titleHeight(controller.look.font) / 2,
+          .01,
+        ),
+      );
       final beforeLock = calls.where((c) => c == 'drag').length;
       await tester.tap(stage, buttons: kSecondaryMouseButton);
       expect(calls.last, 'panel');
@@ -181,16 +242,16 @@ void main() {
       expect(calls.where((c) => c == 'drag'), hasLength(beforeLock));
       await send('locked', true);
       await tester.pump(const Duration(milliseconds: 90));
-      expect(openIcon, findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 120));
-      expect(openIcon, findsNothing);
       await tester.tapAt(const Offset(300, 110));
       expect(calls.where((c) => c == 'drag'), hasLength(beforeLock));
-      await send('unlockVisible', true);
-      final closedIcon = find.byIcon(Icons.lock_outline_rounded);
-      expect(find.byTooltip('已锁定，点击解锁'), findsOneWidget);
-      expect(gap(closedIcon), closeTo(15, .01));
+      await mouse.moveTo(const Offset(300, 110));
+      await tester.pump(const Duration(milliseconds: 210));
+      final lockIcon = find.byIcon(Icons.lock_outline_rounded);
+      expect(openIcon, findsNothing);
+      expect(lockIcon, findsNothing);
+      expect(opacity(), 0);
+      expect(find.byTooltip('已锁定，长按鼠标左键解锁'), findsNothing);
       controller.changeSettings(() {
         controller.look.font = 42;
         controller.look.doubleLine = true;
@@ -198,15 +259,31 @@ void main() {
       });
       await tester.pump();
       await tester.pump();
-      expect(gap(closedIcon), closeTo(15, .01));
-      await tester.tap(closedIcon);
-      expect(calls.last, 'unlock');
-      expect(calls.where((c) => c == 'drag'), hasLength(beforeLock));
-      await send('unlockVisible', false);
-      await send('locked', false);
-      expect(openIcon, findsOneWidget);
+      await tester.tapAt(tester.getCenter(find.byType(DesktopLockButton)));
+      expect(calls, isNot(contains('unlock')));
+      await send('unlockHold', 800);
+      await tester.pump(const Duration(milliseconds: 400));
+      final ring = find.byType(CircularProgressIndicator);
+      expect(
+        tester.widget<CircularProgressIndicator>(ring).value,
+        closeTo(.5, .02),
+      );
+      expect(tester.getCenter(ring), tester.getCenter(lockIcon));
+      expect(gap(lockIcon), closeTo(15, .01));
+      await send('unlockHold', 0);
       await tester.pump(const Duration(milliseconds: 210));
-      expect(closedIcon, findsNothing);
+      expect(ring, findsNothing);
+      expect(lockIcon, findsNothing);
+      expect(opacity(), 0);
+      await send('unlockHold', 800);
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.widget<CircularProgressIndicator>(ring).value, 1);
+      expect(calls.where((c) => c == 'drag'), hasLength(beforeLock));
+      await send('locked', false);
+      expect(ring, findsNothing);
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(lockIcon, findsNothing);
+      expect(openIcon, findsOneWidget);
       for (final y in [12.0, 110.0, 200.0]) {
         final count = calls.length;
         await mouse.down(Offset(300, y));
@@ -220,141 +297,4 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
-
-  testWidgets('Settings can explicitly unlock a click-through overlay', (
-    tester,
-  ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final calls = <MethodCall>[];
-    messenger.setMockMethodCallHandler(bridge, (call) async {
-      calls.add(call);
-      return call.method == 'init' ? <String, dynamic>{'language': 'zh'} : null;
-    });
-    Future<void> locked(bool value) async {
-      await messenger.handlePlatformMessage(
-        bridge.name,
-        bridge.codec.encodeMethodCall(MethodCall('locked', value)),
-        (_) {},
-      );
-      await tester.pump();
-    }
-
-    await tester.pumpWidget(const LyricFlow());
-    await tester.pump(const Duration(milliseconds: 1));
-    expect(find.text('解锁歌词'), findsNothing);
-    expect(find.byType(GetMaterialApp), findsOneWidget);
-    final context = tester.element(find.byType(SettingsScreen));
-    final theme = Theme.of(context);
-    expect(theme.brightness, Brightness.dark);
-    expect(theme.colorScheme.primary, mint);
-    expect(
-      context.findAncestorWidgetOfExactType<Material>()?.type,
-      MaterialType.transparency,
-    );
-    final controller = Get.find<PlaybackController>();
-    await locked(true);
-    await tester.tap(find.text('解锁歌词'));
-    expect(calls.last.method, 'unlock');
-    expect(controller.locked, isTrue);
-    await locked(false);
-    expect(find.text('解锁歌词'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    expect(controller.isClosed, isTrue);
-    expect(Get.isRegistered<PlaybackController>(), isFalse);
-    await tester.pump(const Duration(milliseconds: 1));
-  });
-
-  testWidgets('Preview, switches, paused playback and transparent overlay', (
-    tester,
-  ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final calls = <MethodCall>[];
-    messenger.setMockMethodCallHandler(bridge, (call) async {
-      calls.add(call);
-      if (call.method == 'init') return <String, dynamic>{'language': 'zh'};
-      if (call.method == 'import') return '[00:00]开始\n[00:02]中间\n[00:08]结束';
-      return null;
-    });
-    Future<void> send(String name, Object args) async {
-      await messenger.handlePlatformMessage(
-        bridge.name,
-        bridge.codec.encodeMethodCall(MethodCall(name, args)),
-        (_) {},
-      );
-      await tester.pump();
-    }
-
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(780, 650);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const LyricFlow());
-    await tester.pump();
-    final settings = tester.widget<SettingsScreen>(find.byType(SettingsScreen));
-    final stage = tester.widget<LyricStage>(find.byType(LyricStage));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      tester.widget<LyricStage>(find.byType(LyricStage)).ms,
-      greaterThan(stage.ms),
-    );
-    expect(
-      tester.widget<SettingsScreen>(find.byType(SettingsScreen)),
-      same(settings),
-    );
-    expect(find.textContaining('模拟频谱'), findsOneWidget);
-    for (final text in ['落日', '折纸', '山峦', '节拍呼吸', '静态', '逐行流光']) {
-      await tester.tap(find.text(text));
-      await tester.pump(const Duration(milliseconds: 220));
-    }
-    expect(calls.last.method, 'save');
-    const track = {
-      'title': '测试',
-      'artist': '流光',
-      'duration': 30.0,
-      'position': 3.0,
-      'rate': 0.0,
-    };
-    await send('track', track);
-    await tester.tap(find.text('导入 LRC'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('中'), findsWidgets);
-    expect(find.text('间'), findsWidgets);
-    await tester.tap(find.text('显示桌面歌词'));
-    expect(calls.last.method, 'desktop');
-    tester.view.physicalSize = const Size(860, 224);
-    await send('desktop', true);
-    await tester.pump(const Duration(seconds: 8));
-    expect(find.text('中'), findsWidgets);
-    expect(find.text('间'), findsWidgets);
-    expect(find.textContaining('模拟频谱'), findsNothing);
-    await send('track', {...track, 'position': 8.0});
-    await tester.pump();
-    expect(find.text('结'), findsWidgets);
-    expect(find.text('束'), findsWidgets);
-    expect(find.text('中'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('结'), findsWidgets);
-    expect(find.text('束'), findsWidgets);
-    await send('track', {'status': '请在网易云播放一首歌'});
-    await tester.pump();
-    expect(find.text('结'), findsWidgets);
-    expect(find.text('束'), findsWidgets);
-    await send('track', {
-      'title': '下一首',
-      'artist': '流光',
-      'duration': 24.0,
-      'position': 0.0,
-      'rate': 0.0,
-    });
-    await tester.pump();
-    expect(find.text('结'), findsNothing);
-    expect(find.text('下一首'), findsWidgets);
-    await send('track', {'status': '请在网易云播放一首歌'});
-    await tester.pump(const Duration(milliseconds: 1700));
-    expect(find.text('下一首'), findsNothing);
-    expect(find.text('请在网易云播放一首歌'), findsWidgets);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 1));
-  });
 }

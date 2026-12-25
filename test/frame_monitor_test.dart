@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/data/services/performance/frame_monitor.dart';
+import 'package:lyric_flow/app/services/performance/frame_monitor.dart';
 
 void main() {
   FrameTiming frame(int start, int build, int raster, {int delay = 0}) {

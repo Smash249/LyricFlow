@@ -37,6 +37,7 @@ build:
 package: build
 
 check:
+	dart tool/check_source_size.dart
 	$(FLUTTER) pub get
 	$(FLUTTER) analyze --no-pub
 	$(FLUTTER) test --no-pub

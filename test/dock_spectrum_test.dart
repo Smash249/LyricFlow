@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/app.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
-import 'package:lyric_flow/ui/core/getx_material.dart';
-import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
-import 'package:lyric_flow/ui/playback/widgets/dock_spectrum.dart';
-import 'package:lyric_flow/ui/playback/widgets/frequency_painter.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_roll.dart';
+import 'package:lyric_flow/app/app.dart';
+import 'package:lyric_flow/app/core/getx_material.dart';
+import 'package:lyric_flow/app/core/platform/platform_bridge.dart';
+import 'package:lyric_flow/app/core/themes/lyric_style.dart';
+import 'package:lyric_flow/app/modules/dock/views/dock_spectrum_view.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/frequency_painter.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_roll.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 void main() {
   final spectrum = find.byWidgetPredicate(
@@ -24,6 +25,13 @@ void main() {
   test('Default position and saved spectrum width', () {
     final look = LyricStyle()..load({});
     expect(look.dockSpectrum, isFalse);
+    expect(look.dockGap, 40);
+    for (final gap in [0.0, 20.0, 40.0, 85.0, 120.0]) {
+      final restored = LyricStyle()..load({'dockGap': gap});
+      expect(restored.dockInset + restored.dockLift, gap);
+      expect(restored.dockInset, lessThanOrEqualTo(40));
+      expect(restored.json['dockGap'], gap);
+    }
     expect(look.spectrumWidth, 1);
     look
       ..dockSpectrum = true
@@ -39,6 +47,42 @@ void main() {
     legacy.dockSpectrum = false;
     expect(legacy.spectrumWidth, .5);
   });
+
+  for (final dock in [false, true]) {
+    for (final font in [36.0, 52.0]) {
+      testWidgets('Preview keeps both lines at ${font}px (Dock: $dock)', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1000, 680);
+        addTearDown(tester.view.reset);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          bridge,
+          (call) async => call.method == 'init'
+              ? {
+                  'language': 'zh',
+                  'dockSpectrum': dock,
+                  'capture': true,
+                  'font': font,
+                  'dockGap': LyricStyle.maxDockGap,
+                }
+              : null,
+        );
+        await tester.pumpWidget(const LyricFlow());
+        await tester.pump();
+        await tester.tap(find.text('预览效果'));
+        await tester.pump(const Duration(milliseconds: 300));
+        final roll = find.byType(LyricRoll);
+        expect(tester.widget<LyricRoll>(roll).subtitle, isNotEmpty);
+        expect(
+          tester.getBottomLeft(roll).dy - tester.getTopLeft(roll).dy,
+          closeTo(font * 2.45, .01),
+        );
+        expect(tester.getSize(roll).width, 812);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
 
   testWidgets('Position and width update the preview and save immediately', (
     tester,
@@ -56,6 +100,7 @@ void main() {
     await tester.pumpWidget(const LyricFlow());
     await tester.pump();
     final full = tester.getSize(spectrum).width;
+    expect(find.text('间距'), findsNothing);
     await tester.tap(find.text('Dock 上沿'));
     await tester.pump();
     expect(settings['dockSpectrum'], isTrue);
@@ -67,7 +112,23 @@ void main() {
       tester.getBottomLeft(spectrum).dy,
       closeTo(tester.getTopLeft(shelf).dy, .1),
     );
-    await tester.tap(find.byType(Slider).last);
+    expect(find.text('间距'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('间距')).dy,
+      greaterThan(tester.getTopLeft(find.text('宽度')).dy),
+    );
+    final sliders = find.byType(ShadSlider);
+    final lyrics = find.byType(LyricRoll);
+    final before = tester.getBottomLeft(lyrics).dy;
+    await tester.tap(sliders.last);
+    await tester.pump();
+    expect(settings['dockGap'], closeTo(60, 1));
+    expect(tester.getBottomLeft(lyrics).dy, lessThan(before));
+    expect(
+      tester.getBottomLeft(spectrum).dy,
+      closeTo(tester.getTopLeft(shelf).dy, .1),
+    );
+    await tester.tap(sliders.at(2));
     await tester.pump();
     expect(settings['spectrumWidth'], closeTo(.6, .01));
     expect(tester.getSize(spectrum).width, closeTo(dockWidth * .6, 1));
@@ -86,8 +147,16 @@ void main() {
     await tester.tap(find.text('跟随歌词'));
     await tester.pump();
     expect(settings['dockSpectrum'], isFalse);
+    expect(find.text('间距'), findsNothing);
     expect(shelf, findsNothing);
     expect(tester.getSize(spectrum).width, full);
+    // A tap at the previous Dock value must still change the inline slider.
+    await tester.tap(find.byType(ShadSlider).last);
+    await tester.pump();
+    expect(settings['lyricsWidth'], closeTo(.6, .01));
+    await tester.tap(find.text('Dock 上沿'));
+    await tester.pump();
+    expect(settings['dockWidth'], closeTo(.6, .01));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -108,20 +177,25 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> switchMode(bool dock, {bool doubleLine = true}) =>
-        send('snapshot', {
-          'capture': true,
-          'online': false,
-          'source': '本地',
-          'position': 0,
-          'rate': 0.0,
-          'look': {
-            'dockSpectrum': dock,
-            'wave': 5,
-            'double': doubleLine,
-            'font': 26,
-          },
-        });
+    Future<void> switchMode(
+      bool dock, {
+      bool doubleLine = true,
+      double gap = 40,
+    }) => send('snapshot', {
+      'capture': true,
+      'online': false,
+      'source': '本地',
+      'position': 0,
+      'rate': 0.0,
+      'look': {
+        'dockSpectrum': dock,
+        'capture': true,
+        'dockGap': gap,
+        'wave': 5,
+        'double': doubleLine,
+        'font': 26,
+      },
+    });
     await tester.pumpWidget(const LyricFlow());
     await tester.pump();
     tester.view.devicePixelRatio = 1;
@@ -138,6 +212,8 @@ void main() {
     await switchMode(true);
     expect(spectrum, findsNothing);
     expect(tester.getBottomLeft(lyrics).dy, closeTo(224 - 40, .1));
+    await switchMode(true, gap: 15);
+    expect(tester.getBottomLeft(lyrics).dy, closeTo(224 - 15, .1));
     await switchMode(true, doubleLine: false);
     await tester.pump(const Duration(milliseconds: 510));
     expect(tester.getBottomLeft(lyrics).dy, closeTo(224 - 40, .1));
@@ -161,7 +237,7 @@ void main() {
       await tester.pump();
     }
 
-    await tester.pumpWidget(const DockSpectrum());
+    await tester.pumpWidget(const DockSpectrumView());
     await send('style', {'wave': 4});
     expect(spectrum, findsNothing);
     await send('bands', List.filled(48, .5));

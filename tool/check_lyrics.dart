@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:lyric_flow/data/repositories/lyrics_repository.dart';
-import 'package:lyric_flow/domain/lyrics/timing.dart';
+import 'package:lyric_flow/app/core/lyrics/timing.dart';
+import 'package:lyric_flow/app/data/repositories/lyrics_repository.dart';
 
 Future<void> main() async {
   final dir = await Directory.systemTemp.createTemp('lyricflow-check');

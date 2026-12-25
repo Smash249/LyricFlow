@@ -38,5 +38,8 @@ done
 component="$work/expanded/LyricFlow.pkg"
 grep -q 'install-location="/Applications"' "$component/PackageInfo"
 grep -q 'relocatable="false"' "$component/PackageInfo"
+launcher="$component/Payload/LyricFlow.app/Contents/Library/LoginItems/LyricFlowLauncher.app"
+test -x "$launcher/Contents/MacOS/LyricFlowLauncher"
+test "$(plutil -extract CFBundleIdentifier raw "$launcher/Contents/Info.plist")" = "$identifier.MusicLauncher"
 codesign --verify --deep --strict "$component/Payload/LyricFlow.app"
 mv -f "$work/Installer.pkg" "$out"

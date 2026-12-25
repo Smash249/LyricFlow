@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/ui/playback/widgets/spectrum_bars.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/spectrum_bars.dart';
 
 void main() {
   test('Full bands taper to both edges on even and odd layouts', () {

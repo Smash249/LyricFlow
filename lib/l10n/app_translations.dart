@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:get/get.dart';
-import 'package:lyric_flow/domain/models/music_player.dart';
+import 'package:lyric_flow/app/data/models/music_player.dart';
 import 'package:lyric_flow/l10n/de_de.dart';
 import 'package:lyric_flow/l10n/en_us.dart';
 import 'package:lyric_flow/l10n/es_es.dart';
@@ -47,10 +47,11 @@ enum AppLanguage {
   static Locale resolve(List<Locale> preferences) {
     for (final preferred in preferences) {
       if (preferred.languageCode == 'zh') {
-        final useTraditional =
-            preferred.scriptCode == 'Hant' ||
-            (preferred.scriptCode == null &&
-                const {'TW', 'HK', 'MO'}.contains(preferred.countryCode));
+        final useTraditional = switch (preferred.scriptCode) {
+          'Hant' => true,
+          null => const {'TW', 'HK', 'MO'}.contains(preferred.countryCode),
+          _ => false,
+        };
         return useTraditional ? traditional.locale : chinese.locale;
       }
       for (final supported in supportedLocales) {
