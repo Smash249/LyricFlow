@@ -12,3 +12,4 @@ cp build/media/lib/media-control/mediaremote-adapter.pl "$dest/lib/media-control
 framework=MediaRemoteAdapter.framework
 ditto "build/media/Frameworks/$framework" "$dest/Frameworks/$framework"
 codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$dest/Frameworks/$framework"
+bash tool/embed-launcher.sh

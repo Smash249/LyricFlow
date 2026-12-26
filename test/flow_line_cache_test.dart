@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/domain/models/lyrics.dart';
-import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
-import 'package:lyric_flow/ui/playback/widgets/fill_clipper.dart';
-import 'package:lyric_flow/ui/playback/widgets/flow_line.dart';
+import 'package:lyric_flow/app/core/themes/lyric_style.dart';
+import 'package:lyric_flow/app/data/models/lyrics.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/fill_clipper.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/flow_line.dart';
 
 void main() {
   testWidgets(

@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
-import 'package:lyric_flow/ui/playback/widgets/frequency_painter.dart';
+import 'package:lyric_flow/app/core/themes/lyric_style.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/frequency_painter.dart';
 
 void main() {
   test(

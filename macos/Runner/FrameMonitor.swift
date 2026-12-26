@@ -50,6 +50,15 @@ final class FrameMonitor {
     if let observer { NotificationCenter.default.removeObserver(observer) }
   }
 
+  func recordDraw(seconds: TimeInterval) {
+    let elapsed = Int(seconds * 1_000_000)
+    frames += 1
+    if elapsed > 16667 { slow += 1 }
+    worstUs = max(worstUs, elapsed)
+    if lastReport != nil { lastReport = clock() }
+    stalled = false
+  }
+
   func record(_ arguments: Any?) {
     guard let data = arguments as? [String: Int],
           let count = data["frames"], let missed = data["slow"],

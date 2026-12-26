@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/ui/core/themes/line_transition.dart';
-import 'package:lyric_flow/ui/core/themes/lyric_style.dart';
-import 'package:lyric_flow/ui/playback/widgets/line_effect.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_roll.dart';
+import 'package:lyric_flow/app/core/themes/line_transition.dart';
+import 'package:lyric_flow/app/core/themes/lyric_style.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/line_effect.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_roll.dart';
 
 void main() {
   test(

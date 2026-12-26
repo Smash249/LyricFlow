@@ -2,12 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:lyric_flow/app.dart';
-import 'package:lyric_flow/ui/playback/widgets/lyric_stage.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
-import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
-import 'package:lyric_flow/ui/settings/widgets/settings_screen.dart';
-import 'package:lyric_flow/ui/desktop/widgets/desktop_screen.dart';
+import 'package:lyric_flow/app/app.dart';
+import 'package:lyric_flow/app/core/platform/platform_bridge.dart';
+import 'package:lyric_flow/app/modules/desktop/overlay_app.dart';
+import 'package:lyric_flow/app/modules/desktop/views/desktop_view.dart';
+import 'package:lyric_flow/app/modules/playback/controllers/playback_controller.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/lyric_stage.dart';
+import 'package:lyric_flow/app/modules/settings/views/settings_view.dart';
+
+import 'settings_finders.dart';
 
 void main() {
   testWidgets(
@@ -46,8 +49,9 @@ void main() {
           words: [(ms: 0, end: 500, text: '词')],
         ),
       ];
+      panel.look.dockSpectrum = true;
       await send('overlayVisible', true);
-      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(SettingsView), findsOneWidget);
       expect(updates.first['position'], 0);
       final sent = updates.length;
       for (var i = 0; i < 10; i++) {
@@ -63,6 +67,9 @@ void main() {
       expect(find.text('完成'), findsNothing);
       expect(find.text('显示桌面歌词'), findsNothing);
       expect(updates.last['look']['palette'], 1);
+      expect(updates.last['look']['spectrumColors'], [
+        for (final color in panel.look.colors) color.toARGB32(),
+      ]);
       expect(calls, contains('save'));
       expect(calls, isNot(contains('hide')));
       await tester.tap(find.text('隐藏桌面歌词'));
@@ -70,9 +77,11 @@ void main() {
       await send('overlayVisible', false);
       expect(find.text('显示桌面歌词'), findsOneWidget);
       await send('overlayVisible', true);
-      await tester.tap(find.byTooltip('关闭设置'));
+      await tester.tap(settingsHint('关闭设置'));
       expect(calls.last, 'hide');
       await send('hidden', null);
+      expect(find.byType(SettingsView), findsNothing);
+      expect(find.byType(LyricStage), findsNothing);
       final count = updates.length;
       await send('syncPlayback', null);
       expect(updates, hasLength(count + 1));
@@ -80,14 +89,14 @@ void main() {
 
       // Replay the native channel payloads in the second Flutter engine.
       overlay = true;
-      await tester.pumpWidget(const LyricFlow());
+      await tester.pumpWidget(const OverlayApp());
       await tester.pump();
       expect(calls.last, 'overlayReady');
       for (final update in updates) {
         await send('snapshot', update);
       }
       final desktop = Get.find<PlaybackController>();
-      expect(find.byType(DesktopScreen), findsOneWidget);
+      expect(find.byType(DesktopView), findsOneWidget);
       expect(desktop.track, panel.track);
       expect(desktop.lines.single.words.single.text, '词');
       expect(desktop.lines.single.translation, '译文');
@@ -103,7 +112,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 120));
       expect(renderedMs(), greaterThan(before));
-      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.byType(SettingsView), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

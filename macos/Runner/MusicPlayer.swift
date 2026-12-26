@@ -55,8 +55,9 @@ struct PlayerSelection {
 
   mutating func accept(_ player: MusicPlayer, playing: Bool, foreground: Bool) -> Bool {
     guard preferred == nil || preferred == player else { return false }
-    if let active, active != player && (!playing || (self.playing && !foreground)) {
-      return false
+    if let active, active != player {
+      guard playing else { return false }
+      if self.playing && !foreground { return false }
     }
     active = player
     self.playing = playing

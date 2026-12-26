@@ -2,17 +2,24 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyric_flow/data/repositories/lyrics_repository.dart';
-import 'package:lyric_flow/data/services/platform_bridge.dart';
-import 'package:lyric_flow/domain/models/lyrics.dart';
-import 'package:lyric_flow/domain/models/music_player.dart';
-import 'package:lyric_flow/ui/playback/controllers/playback_controller.dart';
+import 'package:lyric_flow/app/core/platform/platform_bridge.dart';
+import 'package:lyric_flow/app/data/models/lyrics.dart';
+import 'package:lyric_flow/app/data/models/music_player.dart';
+import 'package:lyric_flow/app/data/repositories/lyrics_repository.dart';
+import 'package:lyric_flow/app/modules/playback/controllers/playback_controller.dart';
 
 class _PendingLyrics extends LyricsRepository {
+  final albums = <String>[];
   final requests = <Completer<Sheet>>[];
 
   @override
-  Future<Sheet> load(Track track, {required bool online, bool reload = false}) {
+  Future<Sheet> load(
+    Track track, {
+    required bool online,
+    bool reload = false,
+    String album = '',
+  }) {
+    albums.add(album);
     final request = Completer<Sheet>();
     requests.add(request);
     return request.future;
@@ -48,7 +55,7 @@ void main() {
         await tester.pump();
       }
 
-      Future<void> send(MusicPlayer app, {int? id}) async {
+      Future<void> send(MusicPlayer app, {int? id, String album = ''}) async {
         await messenger.handlePlatformMessage(
           bridge.name,
           bridge.codec.encodeMethodCall(
@@ -57,6 +64,7 @@ void main() {
               'coverID': id ?? app.index,
               'title': '测试',
               'artist': '歌手',
+              'album': album,
               'duration': 180.0,
               'rate': 1.0,
               'position': 1.0,
@@ -73,7 +81,9 @@ void main() {
       expect(controller.activePlayer, MusicPlayer.qq);
       await cover(MusicPlayer.qq.index);
       expect(controller.artwork, [MusicPlayer.qq.index]);
+      await send(MusicPlayer.qq, album: 'Album');
       await send(MusicPlayer.qq);
+      expect(controller.album, 'Album');
       expect(controller.artwork, [MusicPlayer.qq.index]);
       await send(MusicPlayer.qq, id: 90);
       expect(controller.artwork, isNull);
@@ -94,13 +104,15 @@ void main() {
       expect(controller.artwork, [MusicPlayer.apple.index]);
       expect(controller.bands, isEmpty);
       expect(controller.activePlayer, MusicPlayer.apple);
-      expect(repository.requests, hasLength(3));
+      expect(repository.albums, ['', 'Album', '', '']);
+      expect(controller.album, isEmpty);
+      expect(repository.requests, hasLength(4));
       for (final (i, request)
           in repository.requests.indexed.toList().reversed) {
         request.complete((lines: <Line>[], source: 'source $i'));
         await tester.pump();
       }
-      expect(controller.source, 'source 2');
+      expect(controller.source, 'source 3');
       controller.onClose();
     },
   );

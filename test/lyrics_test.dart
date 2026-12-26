@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart' hide matches;
-import 'package:lyric_flow/data/repositories/lyrics_repository.dart';
-import 'package:lyric_flow/data/services/lyrics/codecs/qrc.dart';
-import 'package:lyric_flow/data/services/lyrics/lyric_parser.dart';
-import 'package:lyric_flow/domain/lyrics/matching.dart';
-import 'package:lyric_flow/domain/lyrics/timing.dart';
-import 'package:lyric_flow/domain/models/lyrics.dart';
-import 'package:lyric_flow/ui/playback/widgets/flow_line.dart';
+import 'package:lyric_flow/app/core/lyrics/lyric_parser.dart';
+import 'package:lyric_flow/app/core/lyrics/matching.dart';
+import 'package:lyric_flow/app/core/lyrics/timing.dart';
+import 'package:lyric_flow/app/data/codecs/qrc.dart';
+import 'package:lyric_flow/app/data/models/lyrics.dart';
+import 'package:lyric_flow/app/data/repositories/lyrics_repository.dart';
+import 'package:lyric_flow/app/modules/playback/widgets/flow_line.dart';
 
 void main() {
   const song = (title: '晚风', artist: '流光', duration: 210.0);
@@ -92,6 +92,26 @@ void main() {
     expect(estimated.map((w) => w.text), ['这', '一', '路']);
     expect(wordAt(estimated, 1000), 0);
     expect(lyricTokens('Hello 世界'), ['Hello', ' ', '世', '界']);
+  });
+
+  test('QRC quotes in credits and lyrics do not truncate the timeline', () {
+    final lines = parseLrc('''
+<Lyric_1 LyricType="1" LyricContent="[0,36]Title - Artist(0,36)
+[36,433]词：(36,18)A "B" C(54,415)
+[1000,500]Say "hi"(1000,500)
+[57430,1373]Later(57430,1373)
+[58803,2846]Next(58803,2846)
+"/>
+''');
+    expect(lines.map((line) => line.text), [
+      'Title - Artist',
+      'Say "hi"',
+      'Later',
+      'Next',
+    ]);
+    final current = lines[lineAt(lines, 58000)];
+    expect(current.text, 'Later');
+    expect(current.words.single.end, 58803);
   });
 
   test('Parses QRC, KRC and TTML word timings', () {

@@ -3,6 +3,57 @@ import Testing
 @testable import LyricFlow
 
 struct RunnerTests {
+  @Test func nativeDockPathsUseTheDockBaseline() {
+    let full = DockSpectrumRenderer(width: 810, bands: Array(repeating: 1, count: 48))
+    var peaks: [CGFloat] = []
+    full.draw(.mountains) { path, _ in peaks.append(path.boundingBoxOfPath.maxY) }
+    #expect(peaks.count == 3)
+    #expect(abs((peaks.first ?? 0) - 37) < 0.01)
+    full.draw(.bars) { path, _ in
+      let rect = path.boundingBoxOfPath
+      #expect(abs(rect.midX - 405) < 0.01)
+      #expect(abs(rect.maxY - 25.96) < 0.01)
+      #expect(rect.minY == 0)
+    }
+    full.draw(.matrix) { path, _ in
+      #expect(path.boundingBoxOfPath.maxY <= 40)
+      #expect(path.boundingBoxOfPath.minY >= 0)
+    }
+    let silent = DockSpectrumRenderer(width: 810, bands: [])
+    var draws = 0
+    silent.draw(.bars) { _, _ in draws += 1 }
+    #expect(draws == 0)
+  }
+
+  @Test func searchExpandsLeftAndRestoresDraggedPanel() {
+    let screen = NSRect(x: -1600, y: 0, width: 1600, height: 900)
+    let panel = NSRect(x: -1200, y: 80, width: 844, height: 720)
+    let layout = SearchLayout(panel: panel, visible: screen, width: 300)
+    #expect(layout.expanded.maxX == panel.maxX)
+    #expect(layout.expanded.width == 1144)
+    let moved = layout.expanded.offsetBy(dx: 24, dy: 12)
+    #expect(layout.restore(from: moved, visible: screen) == panel.offsetBy(dx: 24, dy: 12))
+    let narrow = NSRect(x: -1250, y: 0, width: 1024, height: 900)
+    let constrained = SearchLayout(panel: panel, visible: narrow, width: 300)
+    #expect(narrow.contains(constrained.expanded))
+    #expect(constrained.restore(from: constrained.expanded, visible: narrow) == panel)
+  }
+
+  @Test func coverSurvivesPartialPlaybackUpdates() {
+    var key = CoverKey(.qq, ["title": "Song", "contentItemIdentifier": "stream"])
+    let full = CoverKey(.qq, ["title": "Song ", "artist": "A", "album": "Live",
+                              "contentItemIdentifier": "poll"])
+    let enriched = key.merge(full)
+    #expect(enriched)
+    let partial = key.merge(CoverKey(.qq, ["title": "Song", "album": " "]))
+    #expect(partial)
+    #expect(key.matches(full))
+    #expect(!key.matches(CoverKey(.qq, ["title": "Song", "album": "Studio"])))
+    #expect(!key.matches(CoverKey(.qq, ["title": "Song", "artist": "B"])))
+    #expect(!key.matches(CoverKey(.qq, ["title": "Next"])))
+    #expect(!key.matches(CoverKey(.spotify, ["title": "Song"])))
+  }
+
   @Test @MainActor
   func trayShowsPerformanceAndQuitOnly() throws {
     let window = try #require(NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first)
@@ -50,7 +101,7 @@ struct RunnerTests {
   }
 
   @Test @MainActor
-  func unlockWhileLyricsIgnoreClicks() async throws {
+  func lockedOverlayPassesClicksOutsideHoldPanel() async throws {
     let window = try #require(NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first)
     defer {
       window.setLocked(false)
@@ -59,47 +110,70 @@ struct RunnerTests {
     // A cold start must not require opening settings or pressing Show Lyrics.
     let overlay = window.lyricsWindow
     for _ in 0..<200 {
-      if overlay.isVisible && overlay.alphaValue > 0 && window.lockButtonTop != nil { break }
+      if window.desktop { break }
       try await Task.sleep(for: .milliseconds(25))
     }
-    try #require(overlay.isVisible && overlay.alphaValue > 0)
+    try #require(window.desktop)
     #expect(!window.isVisible)
-    window.pauseUnlockWatch()
-    window.updateUnlockButton(at: NSPoint(x: overlay.frame.maxX + 10, y: overlay.frame.midY))
     #expect(overlay.ignoresMouseEvents)
-    window.setLocked(false)
-    #expect(!overlay.ignoresMouseEvents)
-    let center = NSPoint(x: overlay.frame.midX, y: overlay.frame.midY)
-    let outside = NSPoint(x: overlay.frame.maxX + 20, y: center.y)
+    #expect(!overlay.canBecomeKey && !overlay.canBecomeMain)
     for _ in 0..<20 {
+      window.setLocked(false)
+      #expect(overlay.ignoresMouseEvents == (overlay.alphaValue == 0))
+      #expect(overlay.childWindows?.isEmpty != false)
       window.setLocked(true)
-      window.pauseUnlockWatch()
       #expect(overlay.ignoresMouseEvents)
-      #expect(!window.ignoresMouseEvents)
-      window.updateUnlockButton(at: outside)
-      #expect(!window.unlockButtonVisible)
-      window.updateUnlockButton(at: center)
-      #expect(window.unlockButtonVisible && overlay.ignoresMouseEvents)
-      let iconY = overlay.frame.midY > (overlay.screen?.visibleFrame.midY ?? 0)
-        ? overlay.frame.minY + 16 : overlay.frame.maxY - (window.lockButtonTop ?? 0) - 16
-      window.updateUnlockButton(at: NSPoint(x: center.x, y: iconY))
-      #expect(!overlay.ignoresMouseEvents)
-      window.updateUnlockButton(at: center)
-      #expect(overlay.ignoresMouseEvents)
-      let point = NSPoint(x: center.x, y: iconY)
-      window.updateUnlockButton(at: point)
-      #expect(!overlay.canBecomeKey && !overlay.canBecomeMain)
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        let event = try #require(NSEvent.mouseEvent(
-          with: type, location: overlay.convertPoint(fromScreen: point), modifierFlags: [],
-          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: overlay.windowNumber,
-          context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
-        overlay.sendEvent(event)
+      if overlay.alphaValue == 0 {
+        #expect(overlay.childWindows?.isEmpty != false)
+      } else if let target = overlay.childWindows?.first {
+        #expect(target.frame.size == NSSize(width: 80, height: 28))
+        #expect(target.frame.midX == overlay.frame.midX)
       }
-      #expect(!window.unlockButtonVisible && !overlay.ignoresMouseEvents)
-      #expect(!window.isVisible && overlay.isVisible)
+      #expect(!window.isVisible)
+      #expect(window.desktop)
       await Task.yield()
     }
+  }
+
+  @Test @MainActor func lazyLyricsContentPreservesPositionAndSize() {
+    let target = NSRect(x: 120, y: 80, width: 860, height: 224)
+    let panel = LyricsWindow(contentRect: target, styleMask: .borderless,
+                             backing: .buffered, defer: false)
+    let controller = NSViewController()
+    controller.view = NSView(frame: .zero)
+    panel.installContent(controller)
+    #expect(panel.frame == target)
+    #expect(controller.view.frame.size == target.size)
+  }
+
+  @Test @MainActor func detachedSpectrumDoesNotCopyBandsToStaticLyrics() {
+    #expect(!MainFlutterWindow.needsBands(["dockSpectrum": true, "motion": 2]))
+    #expect(MainFlutterWindow.needsBands(["dockSpectrum": true, "motion": 1]))
+    #expect(!MainFlutterWindow.needsBands(["wave": 3, "motion": 2]))
+    #expect(MainFlutterWindow.needsBands(["wave": 4]))
+  }
+
+  @Test func holdWithinLyricsTarget() {
+    var hold = LyricsHold()
+    func sample(_ time: Double, _ x: CGFloat, down: Bool = true) -> LyricsHold.Action {
+      hold.sample(NSPoint(x: x, y: 110), inside: (0..<860).contains(x), pressed: down, now: time)
+    }
+    #expect(sample(0, -10) == .none)
+    #expect(sample(1, 200) == .none)
+    #expect(sample(2, 200, down: false) == .none)
+    #expect(sample(3, 200) == .start)
+    #expect(sample(3.2, 200, down: false) == .cancel)
+    #expect(sample(4, 200) == .start)
+    #expect(sample(4.2, 240) == .cancel)
+    #expect(sample(5, 240) == .none)
+    #expect(sample(6, 240, down: false) == .none)
+    #expect(sample(7, 2) == .start)
+    #expect(sample(7.2, -1) == .cancel)
+    #expect(sample(8, -1, down: false) == .none)
+    #expect(sample(9, 700) == .start)
+    #expect(sample(9.79, 702) == .none)
+    #expect(sample(9.8, 701) == .unlock)
+    #expect(sample(10, 701) == .none)
   }
 }
 

@@ -1,5 +1,15 @@
 /// Source strings double as GetX keys and remain usable without a widget tree.
 abstract final class AppText {
+  static const musicLaunch = '随音乐 App 启动';
+  static const musicLaunchHint = '登录项助手监听播放器启动';
+  static const musicApproval = '请在系统登录项中允许';
+  static const musicLaunchFailed = '无法更改登录项';
+  static const allSources = '全部平台';
+  static const searchLyrics = "搜索歌词";
+  static const songTitle = "歌名";
+  static const artistName = "歌手";
+  static const applyLyrics = "应用歌词";
+  static const selectedLyrics = "手动选择的歌词";
   static const followSystem = '跟随系统';
   static const language = '界面语言';
   static const desktopLyrics = '桌面歌词';
@@ -71,6 +81,7 @@ abstract final class AppText {
   static const normal = '标准';
   static const slow = '舒缓';
   static const speedHint = '每次换行过渡持续 @ms 毫秒';
+  static const position = '位置';
   static const spectrum = '频谱';
   static const veil = '光幕';
   static const fold = '折纸';
@@ -83,10 +94,9 @@ abstract final class AppText {
   static const fontSize = '字号';
   static const offset = '提前';
   static const width = '宽度';
+  static const dockGap = '间距';
   static const followLyrics = '跟随歌词';
   static const dockEdge = 'Dock 上沿';
-  static const onlineLyrics = '在线歌词';
-  static const onlineHint = '优先匹配逐字歌词';
   static const liveAudio = '实时音频';
   static const liveAudioHint = '分析当前播放器音频，需系统授权';
   static const twoLines = '双行歌词';
@@ -96,11 +106,10 @@ abstract final class AppText {
   static const behindWindows = '桌面层 · 位于普通窗口下方';
   static const currentTrack = '当前歌曲';
   static const retry = '重新匹配';
-  static const importLrc = '导入 LRC';
   static const hideLyrics = '隐藏桌面歌词';
   static const showLyrics = '显示桌面歌词';
-  static const lockedHint = '已锁定，点击解锁';
-  static const unlockedHint = '已解锁，点击锁定并穿透鼠标';
+  static const lockedHint = '已锁定，长按鼠标左键解锁';
+  static const unlockedHint = '已解锁，点击锁定歌词';
   static const connectingPlayer = '正在连接播放器';
   static const openPlayer = '请打开音乐播放器';
   static const unavailableAdapter = '播放适配器不可用';
@@ -109,15 +118,17 @@ abstract final class AppText {
   static const disabled = '未开启';
   static const matching = '正在匹配歌词…';
   static const lyricsError = '歌词读取失败，请重试';
-  static const chooseLrc = '请选择 UTF-8 时间轴 LRC（≤ 2 MB）';
   static const localLrc = '本地 LRC';
-  static const saveFailed = '本次有效，未能保存到本地';
   static const waitingAudio = '等待播放器输出音频';
   static const connecting = '正在连接…';
   static const requestFailed = '请求失败，请重试';
   static const cache = '歌词缓存';
-  static const importHint = '可导入 LRC 或开启在线歌词';
-  static const noMatch = '未匹配到同步歌词，可导入 LRC';
+  static const previousTrack = "上一首";
+  static const nextTrack = "下一首";
+  static const noMatch = "未匹配到同步歌词";
+  static const playTrack = "播放";
+  static const pauseTrack = "暂停";
+  static const controlFailed = "操作失败，请检查当前播放器";
   static const openApp = '请打开@player';
   static const waitingApp = '等待@player输出音频';
   static const connectedApp = '已接入@player音频';
